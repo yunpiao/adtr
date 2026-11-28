@@ -84,8 +84,27 @@ def check_evidence(feature):
         require(bool(remaining), f"{requirement}: verified slice needs remaining acceptance gates")
 
 
+def distinct_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        # Python otherwise silently keeps the last value, including when an
+        # escaped key decodes to the same string as a literal key.
+        if key in result:
+            raise SystemExit(f"Requirements: duplicate JSON key: {json.dumps(key)}")
+        result[key] = value
+    return result
+
+
+def reject_non_json_constant(token):
+    raise SystemExit(f"Requirements: non-JSON numeric constant: {token}")
+
+
 def main():
-    ledger = json.loads(Path("requirements/catalog.json").read_text(encoding="utf-8"))
+    ledger = json.loads(
+        Path("requirements/catalog.json").read_text(encoding="utf-8"),
+        object_pairs_hook=distinct_json_object,
+        parse_constant=reject_non_json_constant,
+    )
     features = ledger["features"]
     expected = {f"AD-F-{index:03d}" for index in range(1, 210)}
     actual = [feature["id"] for feature in features]

@@ -19,12 +19,14 @@ SUCCESS = (
 
 
 class RequirementsLedgerContract(unittest.TestCase):
-    def run_checker(self, mutate=None, *, optimized=False):
+    def run_checker(self, mutate=None, *, optimized=False, raw=None):
         with tempfile.TemporaryDirectory() as tmp:
             req = Path(tmp) / "requirements"
             req.mkdir()
             original = CATALOG.read_bytes()
-            if mutate is None:
+            if raw is not None:
+                (req / "catalog.json").write_bytes(raw)
+            elif mutate is None:
                 (req / "catalog.json").write_bytes(original)
             else:
                 ledger = json.loads(original)
@@ -58,6 +60,35 @@ class RequirementsLedgerContract(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout, SUCCESS)
                 self.assertEqual(result.stderr, "")
+
+    def test_duplicate_json_keys_cannot_shadow_the_ledger(self):
+        raw = CATALOG.read_bytes()
+        for old, new, key in (
+            (b'"scope": {', b'"scope": {}, "scope": {', "scope"),
+            (b'"requirements": 209', b'"requirements": 0, "requirements": 209', "requirements"),
+            (b'"id": "AD-F-001"', br'"i\u0064": "AD-F-999", "id": "AD-F-001"', "id"),
+            (b'"product_accepted": false', b'"product_accepted": true, "product_accepted": false', "product_accepted"),
+        ):
+            self.assertIn(old, raw)
+            for optimized in (False, True):
+                with self.subTest(key=key, optimized=optimized):
+                    result = self.run_checker(raw=raw.replace(old, new, 1), optimized=optimized)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(result.stdout, "")
+                    self.assertIn(f'duplicate JSON key: "{key}"', result.stderr)
+
+    def test_non_json_numbers_are_rejected_even_in_mutable_evidence(self):
+        raw = CATALOG.read_bytes()
+        old = b'"evidence": {'
+        self.assertIn(old, raw)
+        for token in (b"NaN", b"Infinity", b"-Infinity"):
+            for optimized in (False, True):
+                with self.subTest(token=token, optimized=optimized):
+                    new = old + b'"non_json_fixture": ' + token + b','
+                    result = self.run_checker(raw=raw.replace(old, new, 1), optimized=optimized)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(result.stdout, "")
+                    self.assertIn("non-JSON numeric constant", result.stderr)
 
     def test_declared_scope_counts_match_the_validated_feature_records(self):
         for key, count, message in (
