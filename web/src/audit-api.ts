@@ -222,9 +222,61 @@ async function transport(
     body === undefined,
   );
 }
+const auditFileLimit = 128 * 1024 * 1024;
+function cancelAuditBody(response: Response) {
+  void response.body?.cancel().catch(() => undefined);
+}
+
+async function auditFileBlob(response: Response, signal: AbortSignal, type: string): Promise<Blob> {
+  const bad = () => new ApiError("invalid_response");
+  const rawLength = response.headers.get("Content-Length");
+  const declared = rawLength === null ? undefined : Number(rawLength);
+  if ((rawLength !== null &&
+    (!/^[1-9][0-9]*$/.test(rawLength) || !integer(declared, 1, auditFileLimit))) ||
+    !response.body || signal.aborted) {
+    cancelAuditBody(response);
+    signal.throwIfAborted();
+    throw bad();
+  }
+  // Fetch exposes decoded bytes; Content-Length describes the encoded wire
+  // body when Content-Encoding is present. Always bound the decoded stream.
+  const encoding = response.headers.get("Content-Encoding");
+  const expected = !encoding || encoding.toLowerCase() === "identity" ? declared : undefined;
+  const reader = response.body.getReader();
+  const parts: BlobPart[] = [];
+  let total = 0, finished = false;
+  let cancelled: Promise<void> | undefined;
+  const cancel = () => cancelled ??= reader.cancel().catch(() => undefined);
+  const onAbort = () => { void cancel(); };
+  signal.addEventListener("abort", onAbort, { once: true });
+  try {
+    while (true) {
+      signal.throwIfAborted();
+      const part = await reader.read();
+      signal.throwIfAborted();
+      if (part.done) { finished = true; break; }
+      if (part.value.byteLength > (expected ?? auditFileLimit) - total) throw bad();
+      total += part.value.byteLength;
+      if (part.value.byteLength) parts.push(part.value.slice());
+    }
+    if (!total || (expected !== undefined && total !== expected)) throw bad();
+    return new Blob(parts, { type });
+  } catch (error) {
+    signal.throwIfAborted();
+    if (error instanceof ApiError) throw error;
+    throw new ApiError("network");
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+    if (!finished) void cancel();
+    reader.releaseLock();
+  }
+}
+
 function verifyExportActor(response: Response, userID: number) {
-  if (response.ok && response.headers.get("X-ADTR-User-ID") !== String(userID))
+  if (response.ok && response.headers.get("X-ADTR-User-ID") !== String(userID)) {
+    cancelAuditBody(response);
     throw new ApiError("unauthenticated", 401);
+  }
 }
 async function exportResponse(
   path: string,
@@ -423,22 +475,15 @@ export const auditAPI = {
       await json(response, true);
       throw new ApiError("invalid_response");
     }
+    const type = response.headers.get("Content-Type");
     if (
-      response.headers.get("Content-Type")?.split(";")[0] !==
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    )
+      type?.split(";")[0] !== "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
+      response.headers.get("Content-Disposition") !== `attachment; filename="${exportFilename(taskUUID)}"`
+    ) {
+      cancelAuditBody(response);
       throw new ApiError("invalid_response");
-    if (
-      response.headers.get("Content-Disposition") !==
-      `attachment; filename="${exportFilename(taskUUID)}"`
-    )
-      throw new ApiError("invalid_response");
-    if (Number(response.headers.get("Content-Length")) > 128 * 1024 * 1024)
-      throw new ApiError("invalid_response");
-    const blob = await response.blob();
-    if (!blob.size || blob.size > 128 * 1024 * 1024)
-      throw new ApiError("invalid_response");
-    return blob;
+    }
+    return auditFileBlob(response, signal, type);
   },
 };
 export function auditError(error: unknown) {
