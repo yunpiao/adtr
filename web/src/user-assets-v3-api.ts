@@ -10,7 +10,7 @@ import {
   validDirectoryV2Source,
   type DirectoryV2Source,
 } from "./directory-v2-api";
-import { readDirectoryV2JSON } from "./directory-v2-json";
+import { readAssetV3JSON, retryAssetV3Read } from "./asset-v3-read-status";
 import { integer, object } from "./task-api";
 import { userAssetsV2Time } from "./user-assets-v2-filters";
 
@@ -248,18 +248,7 @@ async function transport(
     await response.body?.cancel().catch(() => undefined);
     throw new ApiError("unauthenticated", 401);
   }
-  const value = await readDirectoryV2JSON(response, signal);
-  signal.throwIfAborted();
-  if (!response.ok)
-    throw new ApiError(
-      object(value) &&
-      exact(value, ["error"]) &&
-      typeof value.error === "string"
-        ? value.error
-        : "internal",
-      response.status,
-    );
-  return value;
+  return readAssetV3JSON(response, signal);
 }
 const sourceParams = (q: SourceRequest) => ({
   domainId: q.domainId,
@@ -329,6 +318,4 @@ export function userAssetsV3Error(error: unknown) {
         : "用户资产读取失败，请重试原读取。"
     : "用户资产读取失败，请重试原读取。";
 }
-export const retryUserAssetsV3Read = (error: unknown) =>
-  error instanceof ApiError &&
-  (error.status >= 500 || ["network", "invalid_response"].includes(error.code));
+export const retryUserAssetsV3Read = retryAssetV3Read;
