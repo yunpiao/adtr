@@ -224,5 +224,17 @@ export function parseHistory(
     })
   )
     return invalid();
+  // Compare the server's creation timestamps without rounding submilliseconds.
+  // Equal instants are valid regardless of their fractional spelling.
+  let previous = "";
+  for (const { createdAt } of value.list) {
+    const current = comparableUTC(createdAt);
+    if (
+      previous !== "" &&
+      (query.sortTm === 1 ? previous > current : previous < current)
+    )
+      return invalid();
+    previous = current;
+  }
   return value as unknown as ExportHistory;
 }
