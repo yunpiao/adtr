@@ -90,6 +90,20 @@ const stringFields = [
   "roleID",
   "roleName",
 ];
+function validUserTimestamp(value: unknown): boolean {
+  if (
+    typeof value !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/.test(value)
+  )
+    return false;
+  const time = Date.parse(value);
+  // Date.parse can normalize invalid dates. Compare whole seconds so the
+  // original fractional precision is still accepted and returned unchanged.
+  return (
+    Number.isFinite(time) &&
+    new Date(time).toISOString().slice(0, 19) === value.slice(0, 19)
+  );
+}
 function validUser(value: unknown, roleID: string): value is AccessUser {
   if (
     !object(value) ||
@@ -110,12 +124,7 @@ function validUser(value: unknown, roleID: string): value is AccessUser {
     !validText(value.roleName as string, 50)
   )
     return false;
-  return [value.createTm, value.pwdUpdateTm].every(
-    (value) =>
-      typeof value === "string" &&
-      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/.test(value) &&
-      Number.isFinite(Date.parse(value)),
-  );
+  return [value.createTm, value.pwdUpdateTm].every(validUserTimestamp);
 }
 export function parseRoleUsers(
   value: unknown,
