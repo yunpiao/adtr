@@ -254,19 +254,22 @@ async function mutate(
   csrf: string,
   signal: AbortSignal,
 ): Promise<OperationReceipt> {
-  const data = await transport(
-    `/${kind}`,
-    signal,
-    { ...input, ...proof },
-    csrf,
-  );
+  const body = { ...input, ...proof };
+  // Validate against the request snapshot, not the caller's mutable form.
+  const accountId = "accountId" in body ? body.accountId : undefined;
+  const domainId = "domainId" in body ? body.domainId : undefined;
+  const expectedRevision =
+    "expectedRevision" in body ? body.expectedRevision : undefined;
+  const data = await transport(`/${kind}`, signal, body, csrf);
   if (
     !validOperationReceipt(data) ||
     data.operation !== kind ||
-    ("accountId" in input && data.accountId !== input.accountId) ||
-    ("domainId" in input && data.domainId !== input.domainId) ||
-    ("expectedRevision" in input &&
-      BigInt(data.revision) !== BigInt(input.expectedRevision) + 1n)
+    (kind === "create"
+      ? !validDomainID(domainId) || data.domainId !== domainId
+      : !validAccountID(accountId) ||
+        data.accountId !== accountId ||
+        !validRevision(expectedRevision) ||
+        BigInt(data.revision) !== BigInt(expectedRevision) + 1n)
   )
     return invalid();
   return data;
