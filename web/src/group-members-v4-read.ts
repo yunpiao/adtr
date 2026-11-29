@@ -235,11 +235,14 @@ export const groupMembersV4Read = {
     await session(profile, signal);
   },
   async page(
-    q: GroupMembersV4PageQuery,
-    choice: SourceChoice,
+    requested: GroupMembersV4PageQuery,
+    selected: SourceChoice,
     profile: Profile,
     signal: AbortSignal,
   ) {
+    // Keep the same request and source pins across the asynchronous checks.
+    const q = { ...requested };
+    const choice = { ...selected };
     if (
       !validDomainID(q.domainId) ||
       q.domainId !== choice.domainId ||
@@ -269,11 +272,13 @@ export const groupMembersV4Read = {
     return value;
   },
   async references(
-    q: RawDNReferencesV4Query,
-    choice: SourceChoice,
+    requested: RawDNReferencesV4Query,
+    selected: SourceChoice,
     profile: Profile,
     signal: AbortSignal,
   ) {
+    const q = { ...requested };
+    const choice = { ...selected };
     if (
       !validRawDNReferencesV4Query(q) ||
       q.domainId !== choice.domainId ||
@@ -311,7 +316,12 @@ export const groupMembersV4Read = {
     await session(profile, signal);
     return value;
   },
-  async detail(q: GroupMembersV4Query, profile: Profile, signal: AbortSignal) {
+  async detail(
+    requested: GroupMembersV4Query,
+    profile: Profile,
+    signal: AbortSignal,
+  ) {
+    const q = { ...requested };
     if (!validGroupMembersV4Query(q)) throw new ApiError("invalid_input");
     await session(profile, signal);
     const value = parseGroupMembersV4(
