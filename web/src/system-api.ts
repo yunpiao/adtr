@@ -576,13 +576,16 @@ export const systemAPI = {
     );
   },
   async storage(page: number, pageSize: number, signal: AbortSignal) {
-    return checked(
+    const storage = checked(
       await transport(
         `/storage?${new URLSearchParams({ instance: "local-api", page: String(page), pageSize: String(pageSize) })}`,
         signal,
       ),
       validStorage,
     );
+    if (storage.page !== page || storage.pageSize !== pageSize)
+      throw new ApiError("invalid_response");
+    return storage;
   },
   async history(query: HistoryInput, signal: AbortSignal) {
     const params = new URLSearchParams({
