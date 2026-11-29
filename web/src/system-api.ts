@@ -588,16 +588,25 @@ export const systemAPI = {
     return storage;
   },
   async history(query: HistoryInput, signal: AbortSignal) {
-    const params = new URLSearchParams({
+    // Validate against the scalar values captured for the URL, not a
+    // caller object that may have changed while this read was pending.
+    const sent: HistoryInput = {
       instance: query.instance,
       graphType: query.graphType,
-      startTime: String(query.startTime),
-      endTime: String(query.endTime),
-      ...(query.storageId ? { storageId: query.storageId } : {}),
+      startTime: query.startTime,
+      endTime: query.endTime,
+      storageId: query.storageId,
+    };
+    const params = new URLSearchParams({
+      instance: sent.instance,
+      graphType: sent.graphType,
+      startTime: String(sent.startTime),
+      endTime: String(sent.endTime),
+      ...(sent.storageId ? { storageId: sent.storageId } : {}),
     });
     return checked(
       await transport(`/resources/history?${params}`, signal),
-      (v): v is History => validHistory(v, query),
+      (v): v is History => validHistory(v, sent),
     );
   },
   async settings(
