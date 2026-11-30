@@ -14,6 +14,7 @@ import {
   groupDomainIDs,
   parseResourceIDs,
   parseCustomRoleIDs,
+  readResourceGroupDetail,
   resourceRequest,
   validGroupName,
   validResourceMark,
@@ -239,11 +240,7 @@ function GroupEditor({
     if (!id) return;
     setGroup(null);
     void task.run(
-      (signal) =>
-        resourceRequest<{ meta: ResourceMeta }>(
-          `/groups/detail?${queryString({ id })}`,
-          signal,
-        ),
+      (signal) => readResourceGroupDetail(id, signal),
       (data) => setGroup(data.meta),
       true,
     );

@@ -1,5 +1,5 @@
 import { ApiError, messages } from "./api";
-import { accessMessages, type PageInfo } from "./access-api";
+import { accessMessages, queryString, type PageInfo } from "./access-api";
 
 export interface ResourceData {
   appName: "ad";
@@ -189,3 +189,29 @@ export function parseTenant(
 }
 export const groupDomainIDs = (group: ResourceInput) =>
   group.datas.flatMap((data) => data.resources);
+
+export async function readResourceGroupDetail(id: string, signal: AbortSignal) {
+  const result = await resourceRequest<{ meta: ResourceMeta }>(
+    `/groups/detail?${queryString({ id })}`,
+    signal,
+  );
+  const meta = result?.meta;
+  if (
+    meta?.id !== id ||
+    typeof meta.name !== "string" ||
+    typeof meta.mark !== "string" ||
+    !Number.isSafeInteger(meta.applyRoleCount) ||
+    meta.applyRoleCount < 0 ||
+    typeof meta.createTime !== "string" ||
+    !Array.isArray(meta.datas) ||
+    !meta.datas.every(
+      (data) =>
+        data?.appName === "ad" &&
+        Array.isArray(data.resources) &&
+        data.resources.every((resource) => typeof resource === "string"),
+    )
+  ) {
+    throw new ApiError("invalid_response");
+  }
+  return result;
+}
