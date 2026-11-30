@@ -233,6 +233,26 @@ function taskListPageValue(
     ? value
     : null;
 }
+// The backend returns all events for this task in ID order or rejects an
+// oversized result. Do not sort or truncate a malformed history locally.
+function validTaskTimeline(value: unknown): value is TaskEvent[] {
+  if (!Array.isArray(value) || value.length > 1000) return false;
+  let lastID = 0;
+  for (const event of value) {
+    if (
+      !object(event) ||
+      !integer(event.id, lastID + 1) ||
+      typeof event.action !== "string" ||
+      typeof event.createdAt !== "string" ||
+      !taskStates.includes(event.state as TaskState) ||
+      !integer(event.attempt, 0) ||
+      !integer(event.resultVersion, 0)
+    )
+      return false;
+    lastID = event.id;
+  }
+  return true;
+}
 export const taskAPI = {
   async list(query: string, signal: AbortSignal): Promise<TaskList> {
     const data = await taskTransport(`?${query}`, signal);
@@ -284,20 +304,7 @@ export const taskAPI = {
       `/detail?${new URLSearchParams({ taskUUID: id, ...(visibility !== "active" ? { visibility } : {}) })}`,
       signal,
     );
-    if (
-      !object(data) ||
-      !Array.isArray(data.events) ||
-      !data.events.every(
-        (event) =>
-          object(event) &&
-          integer(event.id, 1) &&
-          typeof event.action === "string" &&
-          typeof event.createdAt === "string" &&
-          taskStates.includes(event.state as TaskState) &&
-          integer(event.attempt, 0) &&
-          integer(event.resultVersion, 0),
-      )
-    )
+    if (!object(data) || !validTaskTimeline(data.events))
       throw new ApiError("invalid_response");
     assertTask(data.task);
     if (data.task.taskUUID !== id) throw new ApiError("invalid_response");
