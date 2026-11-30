@@ -362,6 +362,35 @@ describe("server capabilities and session scope", () => {
     expect(results).toHaveTextContent("不允许 · domain-a、domain-b");
     expect(results).toHaveTextContent("不允许 · unknown-domain");
   });
+  it("withholds malformed grant rows and shows the complete scope after refresh", async () => {
+    override = (url) =>
+      url === "/api/resources/grants"
+        ? response({
+            authorizationScopeOnly: true,
+            list: [{ application: "ad", resources: ["domain-a", { id: "bad" }] }],
+          })
+        : undefined;
+    render(<ResourceScope context={context} />);
+    await screen.findByRole("alert");
+    expect(
+      screen.queryByRole("list", { name: "当前获授权的域" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/当前没有获授权的活动域/)).not.toBeInTheDocument();
+    override = (url) =>
+      url === "/api/resources/grants"
+        ? response({
+            authorizationScopeOnly: true,
+            list: [{ application: "ad", resources: ["domain-a", "domain-b"] }],
+          })
+        : undefined;
+    await userEvent.click(
+      await screen.findByRole("button", { name: "刷新当前数据权限" }),
+    );
+    const list = await screen.findByRole("list", { name: "当前获授权的域" });
+    expect(list).toHaveTextContent("AD · domain-a");
+    expect(list).toHaveTextContent("AD · domain-b");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
   it("does not present malformed check responses as allowed", async () => {
     override = (url) =>
       url === "/api/resources/check"

@@ -7,6 +7,7 @@ import {
   type ResourceChecks,
   type ResourceGrants,
 } from "./resource-api";
+import { readResourceGrants } from "./resource-grants-read";
 import { useResourceTask, type ResourceContext } from "./resource-common";
 export default function ResourceScope({
   context,
@@ -23,23 +24,7 @@ export default function ResourceScope({
   useEffect(() => {
     setGrants(null);
     if (!context.can("GET /api/resources/grants")) return;
-    void read.run(
-      async (signal) => {
-        const data = await resourceRequest<ResourceGrants>("/grants", signal);
-        if (
-          data.authorizationScopeOnly !== true ||
-          !Array.isArray(data.list) ||
-          data.list.some(
-            (entry) =>
-              entry.application !== "ad" || !Array.isArray(entry.resources),
-          )
-        )
-          throw new ApiError("invalid_response");
-        return data;
-      },
-      setGrants,
-      true,
-    );
+    void read.run(readResourceGrants, setGrants, true);
   }, [revision, context.profile.csrfToken]);
   return (
     <>
