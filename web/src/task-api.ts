@@ -218,17 +218,39 @@ export async function taskTransport(
     );
   return data;
 }
+function taskListPageValue(
+  params: URLSearchParams,
+  key: "pageIdx" | "pageSize",
+  fallback: number,
+  max: number,
+): number | null {
+  const values = params.getAll(key);
+  if (values.length === 0) return fallback;
+  const value = Number(values[0]);
+  return values.length === 1 &&
+    integer(value, 1, max) &&
+    String(value) === values[0]
+    ? value
+    : null;
+}
 export const taskAPI = {
   async list(query: string, signal: AbortSignal): Promise<TaskList> {
     const data = await taskTransport(`?${query}`, signal);
+    // Bind successful pages to the server's request pagination contract.
+    // Leave malformed requests and other HTTP errors to the existing transport.
+    const params = new URLSearchParams(query);
+    const pageIdx = taskListPageValue(params, "pageIdx", 1, 1_000_000);
+    const pageSize = taskListPageValue(params, "pageSize", 20, 100);
     if (
       !object(data) ||
       !object(data.page) ||
       !Array.isArray(data.tasks) ||
       !data.tasks.every(validTask) ||
       typeof data.exhausted !== "boolean" ||
-      !integer(data.page.pageIdx, 1) ||
-      !integer(data.page.pageSize, 1, 100) ||
+      pageIdx === null ||
+      pageSize === null ||
+      data.page.pageIdx !== pageIdx ||
+      data.page.pageSize !== pageSize ||
       !integer(data.page.total, 0) ||
       !integer(data.page.totalPage, 0)
     )

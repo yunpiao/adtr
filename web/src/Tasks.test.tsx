@@ -300,21 +300,19 @@ describe("task workspace", () => {
     ).not.toBeInTheDocument();
   });
   it("filters with bounded page sizes, resets to page one and paginates actual metadata", async () => {
-    override = (url) =>
-      url.startsWith("/api/tasks?")
-        ? response({
-            ...list([task("succeeded")]),
-            page: {
-              pageIdx: Number(
-                new URLSearchParams(url.split("?")[1]).get("pageIdx"),
-              ),
-              pageSize: 10,
-              total: 11,
-              totalPage: 2,
-            },
-            exhausted: url.includes("pageIdx=2"),
-          })
-        : undefined;
+    override = (url) => {
+      if (!url.startsWith("/api/tasks?")) return undefined;
+      const params = new URLSearchParams(url.split("?")[1]);
+      const pageIdx = Number(params.get("pageIdx"));
+      const pageSize = Number(params.get("pageSize"));
+      const total = 11;
+      const totalPage = Math.ceil(total / pageSize);
+      return response({
+        ...list([task("succeeded")]),
+        page: { pageIdx, pageSize, total, totalPage },
+        exhausted: pageIdx >= totalPage,
+      });
+    };
     await start();
     fill("任务种类筛选", "infrastructure.health");
     fill("域 ID 筛选", "platform");
