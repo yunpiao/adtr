@@ -260,41 +260,45 @@ const sourceParams = (q: SourceRequest) => ({
 });
 export const userAssetsV2API = {
   async list(q: UserAssetsV2Query, actor: number, signal: AbortSignal) {
-    if (!validListQuery(q)) throw new ApiError("invalid_input");
+    // Validate the response against the captured scalars, not the caller’s
+    // possibly reused filters after the asynchronous GET.
+    const sent = { ...q };
+    if (!validListQuery(sent)) throw new ApiError("invalid_input");
     return parseUserAssetsV2List(
       await transport(
         "",
         {
-          ...sourceParams(q),
-          ...{ search: q.search, pageIdx: q.pageIdx, pageSize: q.pageSize },
-          ...(q.sAMAccountName ? { sAMAccountName: q.sAMAccountName } : {}),
-          ...(q.startTm === undefined
+          ...sourceParams(sent),
+          ...{ search: sent.search, pageIdx: sent.pageIdx, pageSize: sent.pageSize },
+          ...(sent.sAMAccountName ? { sAMAccountName: sent.sAMAccountName } : {}),
+          ...(sent.startTm === undefined
             ? {}
-            : { startTm: q.startTm, endTm: q.endTm }),
-          ...(q.creatTm === undefined ? {} : { creatTm: q.creatTm }),
-          ...(q.observationId === undefined
+            : { startTm: sent.startTm, endTm: sent.endTm }),
+          ...(sent.creatTm === undefined ? {} : { creatTm: sent.creatTm }),
+          ...(sent.observationId === undefined
             ? {}
-            : { observationId: q.observationId }),
+            : { observationId: sent.observationId }),
         },
         actor,
         signal,
       ),
-      q,
+      sent,
     );
   },
   async detail(q: UserAssetV2Query, actor: number, signal: AbortSignal) {
-    if (!validDetailQuery(q)) throw new ApiError("invalid_input");
+    const sent = { ...q };
+    if (!validDetailQuery(sent)) throw new ApiError("invalid_input");
     return parseUserAssetV2Detail(
       await transport(
         "/detail",
         {
-          ...sourceParams(q),
-          ...{ observationId: q.observationId, objectGUID: q.objectGUID },
+          ...sourceParams(sent),
+          ...{ observationId: sent.observationId, objectGUID: sent.objectGUID },
         },
         actor,
         signal,
       ),
-      q,
+      sent,
     );
   },
 };
