@@ -136,7 +136,12 @@ beforeEach(() => {
     if (path === "/api/access/check")
       return response({ results: operations.map(() => true) });
     if (path === "/api/access/users") return response(list());
-    if (path === "/api/access/roles") return response(roleList);
+    if (path === "/api/access/roles")
+      return response(
+        new URL(url, "https://test.invalid").searchParams.get("pageSize") === "-1"
+          ? { ...roleList, page: { ...roleList.page, pageSize: -1 } }
+          : roleList,
+      );
     if (path === "/api/access/roles/detail")
       return response({ role: roles[1], permissions: metadata(false) });
     if (path === "/api/access/permissions")

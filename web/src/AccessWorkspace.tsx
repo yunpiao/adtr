@@ -8,13 +8,13 @@ import {
   type ManagementTab,
   type Permission,
   type Role,
-  type RoleList,
 } from "./access-api";
 import {
   ErrorNotice,
   useAccessTask,
   type AccessContext,
 } from "./access-common";
+import { readAccessRoleCatalog } from "./access-role-catalog";
 import AccessUsers from "./AccessUsers";
 import AccessRoles, { AccessPermissions } from "./AccessRoles";
 export default function AccessWorkspace({
@@ -80,8 +80,7 @@ export default function AccessWorkspace({
     if (!access || !context.can("GET /api/access/roles") || active === "roles")
       return;
     void catalog.run(
-      (signal) =>
-        accessRequest<RoleList>("/roles?pageIdx=1&pageSize=-1", signal),
+      readAccessRoleCatalog,
       (data) => setRoles(data.list),
       true,
     );
