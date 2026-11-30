@@ -106,6 +106,18 @@ const list = (rows = [row()]) => ({
   List: rows,
   exhausted: true,
 });
+const listFor = (url: string, rows?: AuditRow[]) => {
+  const params = new URL(url, "http://localhost").searchParams;
+  const data = list(rows);
+  return {
+    ...data,
+    page: {
+      ...data.page,
+      pageIdx: Number(params.get("pageIdx") ?? 1),
+      pageSize: Number(params.get("pageSize") ?? 20),
+    },
+  };
+};
 const detail = (
   state: TaskState = "succeeded",
   extra: Record<string, unknown> = {},
@@ -193,7 +205,7 @@ beforeEach(() => {
       return response({
         results: JSON.parse(init.body as string).paths.map(() => true),
       });
-    if (path === "/api/audit") return response(list());
+    if (path === "/api/audit") return response(listFor(url));
     if (path === "/api/audit/types")
       return response({
         events: ["login", "resource.update"],
@@ -345,6 +357,35 @@ describe("audit transport unit contracts", () => {
         code: "invalid_response",
       });
     }
+  });
+  it("rejects mismatched audit pages instead of displaying their rows", async () => {
+    const form = emptyFilter();
+    const request = auditQuery(form, 2, 50);
+    override = () => response(listFor("/api/audit?" + request));
+    await expect(auditAPI.list(request, signal())).resolves.toMatchObject({
+      page: { pageIdx: 2, pageSize: 50 },
+    });
+
+    for (const badPage of [
+      { pageIdx: 1, pageSize: 50 },
+      { pageIdx: 2, pageSize: 20 },
+      { pageIdx: 1, pageSize: -1 },
+    ]) {
+      override = () =>
+        response({ ...list(), page: { ...list().page, ...badPage } });
+      await expect(auditAPI.list(request, signal())).rejects.toMatchObject({
+        code: "invalid_response",
+      });
+    }
+
+    const all = auditQuery(form, 1, -1);
+    override = () => response(listFor("/api/audit?" + all));
+    await expect(auditAPI.list(all, signal())).resolves.toMatchObject({
+      page: { pageIdx: 1, pageSize: -1 },
+    });
+    await expect(
+      auditAPI.list(all + "&pageSize=-1", signal()),
+    ).rejects.toMatchObject({ code: "invalid_response" });
   });
   it("parses domain-scoped operation-account audit IDs without admitting mismatched sources", async () => {
     override = () =>
@@ -758,7 +799,7 @@ describe("audit workspace DOM unit behavior", () => {
     let deleted = false;
     override = (url) =>
       url.startsWith("/api/audit?")
-        ? response(list([row({ deleted })]))
+        ? response(listFor(url, [row({ deleted })]))
         : url === "/api/audit/delete"
           ? ((deleted = true),
             response({ result: "success", changed: 1, visibilityRevision: 1 }))
@@ -806,7 +847,7 @@ describe("audit workspace DOM unit behavior", () => {
     let deleted = false;
     override = (url) =>
       url.startsWith("/api/audit?")
-        ? response(list([row({ deleted })]))
+        ? response(listFor(url, [row({ deleted })]))
         : url === "/api/audit/delete"
           ? ((deleted = true),
             Promise.reject(new TypeError("synthetic offline after commit")))

@@ -288,6 +288,17 @@ async function exportResponse(
   verifyExportActor(response, userID);
   return response;
 }
+function matchesPageValue(
+  params: URLSearchParams,
+  key: "pageIdx" | "pageSize",
+  actual: number,
+  fallback: number,
+) {
+  const sent = params.getAll(key);
+  return sent.length === 0
+    ? actual === fallback
+    : sent.length === 1 && sent[0] === String(actual);
+}
 export const auditAPI = {
   async history(
     query: ExportHistoryQuery,
@@ -308,11 +319,17 @@ export const auditAPI = {
   },
   async list(query: string, signal: AbortSignal): Promise<AuditList> {
     const v = await transport(`?${query}`, signal);
+    const params = new URLSearchParams(query);
     if (
       !object(v) ||
       !object(v.page) ||
-      !integer(v.page.pageIdx, 1) ||
-      !(v.page.pageSize === -1 || integer(v.page.pageSize, 1, 100)) ||
+      !integer(v.page.pageIdx, 1, 1_000_000) ||
+      !(
+        (v.page.pageSize === -1 && v.page.pageIdx === 1) ||
+        integer(v.page.pageSize, 1, 100)
+      ) ||
+      !matchesPageValue(params, "pageIdx", v.page.pageIdx, 1) ||
+      !matchesPageValue(params, "pageSize", v.page.pageSize, 20) ||
       !integer(v.page.total) ||
       !integer(v.page.totalPage) ||
       !Array.isArray(v.List) ||
