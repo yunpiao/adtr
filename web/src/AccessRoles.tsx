@@ -9,6 +9,7 @@ import {
   accessRequest,
   permissionInputs,
   queryString,
+  readRoleDetail,
   validText,
   type Permission,
   type PermissionInput,
@@ -337,11 +338,7 @@ function RoleForm({
   useEffect(() => {
     if (mode !== "detail") return;
     void task.run(
-      (signal) =>
-        accessRequest<{ role: Role; permissions: Permission[] }>(
-          `/roles/detail?${queryString({ roleID: role!.id })}`,
-          signal,
-        ),
+      (signal) => readRoleDetail(role!.id, signal),
       (value) => {
         setDetail(value);
         setPermissions(permissionInputs(value.permissions));

@@ -168,6 +168,19 @@ export async function accessRequest<T>(
     );
   return data as T;
 }
+export async function readRoleDetail(roleID: string, signal: AbortSignal) {
+  const detail = await accessRequest<{
+    role: Role;
+    permissions: Permission[];
+  }>(`/roles/detail?${queryString({ roleID })}`, signal);
+  if (
+    !roleID ||
+    detail?.role?.id !== roleID ||
+    !Array.isArray(detail.permissions)
+  )
+    throw new ApiError("invalid_response");
+  return detail;
+}
 export const accessMessages: Record<string, string> = {
   ...messages,
   mfa_required: "请先在账户安全中启用多因素认证，再执行管理操作。",
