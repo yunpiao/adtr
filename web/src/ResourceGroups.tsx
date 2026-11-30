@@ -14,6 +14,7 @@ import {
   groupDomainIDs,
   parseResourceIDs,
   parseCustomRoleIDs,
+  readAssociatedResourceRoles,
   readResourceGroupDetail,
   resourceRequest,
   validGroupName,
@@ -469,7 +470,7 @@ function AssociationList({
     setData(null);
     void task.run(
       (signal) =>
-        resourceRequest<AssociatedRoles>(`/groups/roles?${queryText}`, signal),
+        readAssociatedResourceRoles(id, query.pageIdx, query.pageSize, signal),
       setData,
       true,
     );
@@ -538,15 +539,7 @@ function AssociationForm({
   useEffect(() => {
     setRoles(null);
     void task.run(
-      async (signal) => {
-        const data = await resourceRequest<AssociatedRoles>(
-          `/groups/roles?${queryString({ id: group.id, pageIdx: 1, pageSize: -1 })}`,
-          signal,
-        );
-        if (!data.exhausted || data.details.length !== data.page.total)
-          throw new ApiError("invalid_response");
-        return data;
-      },
+      (signal) => readAssociatedResourceRoles(group.id, 1, -1, signal),
       (data) => setRoles(data.details.map((role) => role.id)),
       true,
     );

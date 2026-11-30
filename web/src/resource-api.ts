@@ -215,3 +215,50 @@ export async function readResourceGroupDetail(id: string, signal: AbortSignal) {
   }
   return result;
 }
+
+export async function readAssociatedResourceRoles(
+  id: string,
+  pageIdx: number,
+  pageSize: number,
+  signal: AbortSignal,
+): Promise<AssociatedRoles> {
+  const result = await resourceRequest<AssociatedRoles>(
+    `/groups/roles?${queryString({ id, pageIdx, pageSize })}`,
+    signal,
+  );
+  const page = result?.page;
+  const all = pageSize === -1;
+  // The server echoes -1 in all mode and uses a bounded SQL limit of 1,000.
+  const limit = all ? 1000 : pageSize;
+  const offset = (pageIdx - 1) * limit;
+  if (
+    !page ||
+    page.pageIdx !== pageIdx ||
+    page.pageSize !== pageSize ||
+    !Number.isSafeInteger(page.total) ||
+    page.total < 0 ||
+    (all && page.total > limit) ||
+    page.totalPage !== Math.ceil(page.total / limit) ||
+    !Array.isArray(result.details) ||
+    result.details.length !== Math.min(limit, Math.max(0, page.total - offset)) ||
+    result.exhausted !== (offset + result.details.length >= page.total)
+  )
+    throw new ApiError("invalid_response");
+  const seen = new Set<string>();
+  for (const role of result.details) {
+    if (
+      typeof role?.id !== "string" ||
+      !(
+        role.id === "platform_admin" ||
+        role.id === "viewer" ||
+        /^[A-Za-z0-9_-]{24}$/.test(role.id)
+      ) ||
+      seen.has(role.id) ||
+      typeof role.name !== "string" ||
+      typeof role.mark !== "string"
+    )
+      throw new ApiError("invalid_response");
+    seen.add(role.id);
+  }
+  return result;
+}
