@@ -12,6 +12,14 @@ export const sessionError = (error: unknown) =>
 const retryRead = (error: unknown) =>
   error instanceof ApiError &&
   (error.status >= 500 || ["network", "invalid_response"].includes(error.code));
+function auditReadError(error: unknown) {
+  if (error instanceof ApiError) {
+    if (error.code === "network") return "读取审计数据时连接中断，请刷新重试。";
+    if (error.code === "invalid_response")
+      return "服务器返回的审计数据无法确认，请刷新重试。";
+  }
+  return auditError(error);
+}
 // Each route/query owns a request generation. Cleanup also invalidates promises
 // from transports that ignore AbortSignal, so old views cannot reappear.
 export function useAuditRead<T>(
@@ -48,7 +56,7 @@ export function useAuditRead<T>(
         setData(null);
         setBusy(false);
         if (sessionError(error)) callbacks.current.sessionChanged();
-        else setError(auditError(error));
+        else setError(auditReadError(error));
         if (retryRead(error)) timer = setTimeout(read, 2000);
       }
     }

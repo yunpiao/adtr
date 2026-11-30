@@ -330,10 +330,17 @@ describe("real reader and workspace recovery", () => {
         render(<ReadProbe changed={changed} />);
       });
       expect(screen.getByText("no data")).toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        kind === "network"
+          ? "读取审计数据时连接中断，请刷新重试。"
+          : "服务器返回的审计数据无法确认，请刷新重试。",
+      );
+      expect(screen.getByRole("alert")).not.toHaveTextContent(/幂等键|验证码/);
       await act(async () => {
         await vi.advanceTimersByTimeAsync(2000);
       });
       expect(screen.getByText("accepted row")).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       expect(fetcher).toHaveBeenCalledTimes(2);
       expect(changed).not.toHaveBeenCalled();
     },
