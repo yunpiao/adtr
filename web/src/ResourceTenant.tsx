@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { ApiError } from "./api";
 import {
   ErrorNotice,
   Field,
@@ -7,11 +6,8 @@ import {
   ProofFields,
   readValues,
 } from "./access-common";
-import {
-  parseTenant,
-  resourceRequest,
-  type TenantConfig,
-} from "./resource-api";
+import { parseTenant, type TenantConfig } from "./resource-api";
+import { readResourceTenant } from "./resource-tenant-read";
 import {
   useResourceMutation,
   useResourceTask,
@@ -41,18 +37,7 @@ export default function ResourceTenant({
   useEffect(() => {
     setTenant(undefined);
     void task.run(
-      async (signal) => {
-        try {
-          return await resourceRequest<TenantConfig>("/tenant", signal);
-        } catch (error) {
-          if (
-            error instanceof ApiError &&
-            error.code === "tenant_not_configured"
-          )
-            return null;
-          throw error;
-        }
-      },
+      readResourceTenant,
       setTenant,
       true,
     );
