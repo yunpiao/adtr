@@ -135,4 +135,72 @@ describe("user asset read request binding", () => {
     remote.respond({ ...envelope, object: row });
     await expect(pending).resolves.toMatchObject({ object: row });
   });
+
+  it("rejects a list that matches only the draft's updated UAC filter", async () => {
+    const remote = deferFetch();
+    const draft: UserAssetsV3Query = { ...original };
+    const pending = userAssetsV3API.list(draft, actor, new AbortController().signal);
+    expect(remote.sent().searchParams.get("uacDisableBit")).toBe("clear");
+    draft.uacDisableBit = "set";
+    remote.respond({
+      ...envelope,
+      available: true,
+      list: [{ ...row, userAccountControl: 2 }],
+      page: { pageIdx: 1, pageSize: 10, total: 1, totalPage: 1 },
+    });
+    await expect(pending).rejects.toMatchObject({ code: "invalid_response" });
+  });
+
+  it("rejects detail matching only the newly selected observation and object", async () => {
+    const remote = deferFetch();
+    const draft = {
+      domainId: original.domainId,
+      expectedRevision: original.expectedRevision,
+      expectedCredentialRevision: original.expectedCredentialRevision,
+      observationId: original.observationId,
+      objectGUID: row.objectGUID,
+    };
+    const pending = userAssetsV3API.detail(draft, actor, new AbortController().signal);
+    const sent = remote.sent();
+    expect(sent.searchParams.get("observationId")).toBe(original.observationId);
+    expect(sent.searchParams.get("objectGUID")).toBe(row.objectGUID);
+    draft.observationId = "observation-two";
+    draft.objectGUID = "00000000-0000-0000-0000-000000000002";
+    remote.respond({
+      ...envelope,
+      observationId: draft.observationId,
+      object: { ...row, objectGUID: draft.objectGUID },
+    });
+    await expect(pending).rejects.toMatchObject({ code: "invalid_response" });
+  });
+
+  it("preserves separate sent filters when one draft is reused and replies reverse", async () => {
+    const draft: UserAssetsV3Query = { ...original };
+    const first = deferFetch();
+    const firstRead = userAssetsV3API.list(draft, actor, new AbortController().signal);
+    expect(first.sent().searchParams.get("uacDisableBit")).toBe("clear");
+
+    draft.uacDisableBit = "set";
+    const second = deferFetch();
+    const secondRead = userAssetsV3API.list(draft, actor, new AbortController().signal);
+    expect(second.sent().searchParams.get("uacDisableBit")).toBe("set");
+    delete draft.uacDisableBit;
+    draft.search = "not-sent";
+
+    const common = {
+      ...envelope,
+      available: true,
+      page: { pageIdx: 1, pageSize: 10, total: 1, totalPage: 1 },
+    };
+    const disabled = { ...row, userAccountControl: 2 };
+    const verifyFirst = expect(firstRead).resolves.toMatchObject({ list: [row] });
+    const verifySecond = expect(secondRead).resolves.toMatchObject({ list: [disabled] });
+    second.respond({ ...common, list: [disabled] });
+    try {
+      await verifySecond;
+    } finally {
+      first.respond({ ...common, list: [row] });
+      await verifyFirst;
+    }
+  });
 });
