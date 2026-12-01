@@ -256,16 +256,25 @@ function validTaskTimeline(value: unknown): value is TaskEvent[] {
 export const taskAPI = {
   async list(query: string, signal: AbortSignal): Promise<TaskList> {
     const data = await taskTransport(`?${query}`, signal);
-    // Bind successful pages to the server's request pagination contract.
+    // Bind successful pages to the pagination and row filters sent to the server.
     // Leave malformed requests and other HTTP errors to the existing transport.
     const params = new URLSearchParams(query);
     const pageIdx = taskListPageValue(params, "pageIdx", 1, 1_000_000);
     const pageSize = taskListPageValue(params, "pageSize", 20, 100);
+    const taskName = params.get("taskName");
+    const domainId = params.get("domainId");
+    const state = params.get("state");
     if (
       !object(data) ||
       !object(data.page) ||
       !Array.isArray(data.tasks) ||
-      !data.tasks.every(validTask) ||
+      !data.tasks.every(
+        (task) =>
+          validTask(task) &&
+          (!taskName || task.taskName === taskName) &&
+          (!domainId || task.domainId === domainId) &&
+          (!state || task.state === state),
+      ) ||
       typeof data.exhausted !== "boolean" ||
       pageIdx === null ||
       pageSize === null ||
