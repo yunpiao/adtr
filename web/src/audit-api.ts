@@ -354,7 +354,27 @@ export const auditAPI = {
       )
     )
       throw new ApiError("invalid_response");
-    return v as unknown as AuditTypes;
+    const types = v as unknown as AuditTypes;
+    const groups = new Set<number>();
+    const groupedEvents = new Set<string>();
+    // TypesTx builds the flat event list from the same distinct
+    // (log type, event) rows. An event may appear in multiple groups.
+    for (const group of types.List) {
+      if (
+        groups.has(group.logType) ||
+        new Set(group.eventNameList).size !== group.eventNameList.length
+      )
+        throw new ApiError("invalid_response");
+      groups.add(group.logType);
+      for (const event of group.eventNameList) groupedEvents.add(event);
+    }
+    if (
+      new Set(types.events).size !== types.events.length ||
+      types.events.length !== groupedEvents.size ||
+      types.events.some((event) => !groupedEvents.has(event))
+    )
+      throw new ApiError("invalid_response");
+    return types;
   },
   async columns(signal: AbortSignal): Promise<ColumnCatalogue> {
     const v = await transport("/columns", signal);

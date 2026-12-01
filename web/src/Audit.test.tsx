@@ -1346,7 +1346,10 @@ describe("audit stale-data and pagination regressions", () => {
       url === "/api/audit/types" && eventAbsent
         ? response({
             events: ["resource.update"],
-            List: [{ logType: 9, logTypeName: "系统设置", eventNameList: [] }],
+            List: [
+              { logType: 7, logTypeName: "资产", eventNameList: ["resource.update"] },
+              { logType: 9, logTypeName: "系统设置", eventNameList: [] },
+            ],
           })
         : undefined;
     await start();
