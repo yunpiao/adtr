@@ -603,6 +603,17 @@ export const systemAPI = {
     );
     if (storage.page !== page || storage.pageSize !== pageSize)
       throw new ApiError("invalid_response");
+    // StorageTx returns a slice of one registered-target list, including
+    // targets without samples. A short page is valid only at the end.
+    const expectedRows = Math.min(
+      pageSize,
+      Math.max(0, storage.total - (page - 1) * pageSize),
+    );
+    if (
+      storage.storage.length !== expectedRows ||
+      new Set(storage.storage.map((item) => item.id)).size !== expectedRows
+    )
+      throw new ApiError("invalid_response");
     return storage;
   },
   async history(query: HistoryInput, signal: AbortSignal) {
