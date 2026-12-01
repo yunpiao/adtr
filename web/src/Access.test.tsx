@@ -463,6 +463,34 @@ describe("users and assignment workflows", () => {
       expect(calls("/users").at(-1)![0]).toContain("pageIdx=2"),
     );
   });
+  it("clears username availability on edit and failed recheck", async () => {
+    await startUsers();
+    await click("新增用户");
+    await fill("用户名", "New.User");
+    await click("检查用户名");
+    await screen.findByText(/用户名当前可用/);
+    expect(calls("/users/exists").at(-1)![0]).toContain("username=new.user");
+
+    await fill("用户名", "Other.User");
+    expect(screen.queryByText(/用户名当前可用/)).not.toBeInTheDocument();
+    await click("检查用户名");
+    await screen.findByText(/用户名当前可用/);
+
+    override = (url) =>
+      url.startsWith("/api/access/users/exists?")
+        ? response({ result: "false" })
+        : undefined;
+    await click("检查用户名");
+    await screen.findByRole("alert");
+    expect(screen.queryByText(/用户名当前可用|用户名已存在/)).not.toBeInTheDocument();
+
+    override = (url) =>
+      url.startsWith("/api/access/users/exists?")
+        ? response({ result: true })
+        : undefined;
+    await click("检查用户名");
+    await screen.findByText("用户名已存在");
+  });
   it("creates a user with complete profile, distinct passwords and exactly one pending write", async () => {
     await startUsers();
     await click("新增用户");

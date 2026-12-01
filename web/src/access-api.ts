@@ -168,6 +168,18 @@ export async function accessRequest<T>(
     );
   return data as T;
 }
+export async function readAccessUsernameExists(
+  username: string,
+  signal: AbortSignal,
+): Promise<boolean> {
+  const data = await accessRequest<{ result: boolean } | null>(
+    `/users/exists?${queryString({ username })}`,
+    signal,
+  );
+  if (typeof data?.result !== "boolean")
+    throw new ApiError("invalid_response");
+  return data.result;
+}
 function accessPageMatches(
   query: string,
   result: { page: PageInfo; exhausted: boolean } | null,

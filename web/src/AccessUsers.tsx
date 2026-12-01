@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { validPassword, validUsername } from "./api";
 import {
-  accessRequest,
   queryString,
   readAccessUserList,
+  readAccessUsernameExists,
   validUserFields,
   type AccessUser,
   type QueryValue,
@@ -536,6 +536,7 @@ function UserForm({
             <input
               name="username"
               defaultValue={user?.username}
+              onChange={() => setExists("")}
               disabled={mode === "edit"}
               required
               maxLength={64}
@@ -549,6 +550,7 @@ function UserForm({
                   type="button"
                   className="secondary"
                   onClick={(event) => {
+                    setExists("");
                     const form = event.currentTarget.form!;
                     const username = String(
                       new FormData(form).get("username") ?? "",
@@ -558,14 +560,10 @@ function UserForm({
                       return;
                     }
                     void task.run(
-                      (signal) =>
-                        accessRequest<{ result: boolean }>(
-                          `/users/exists?${queryString({ username })}`,
-                          signal,
-                        ),
+                      (signal) => readAccessUsernameExists(username, signal),
                       (result) =>
                         setExists(
-                          result.result
+                          result
                             ? "用户名已存在"
                             : "用户名当前可用，提交时仍由服务器检查",
                         ),
