@@ -135,8 +135,24 @@ beforeEach(() => {
     if (path === "/api/access/menu") return response({ menu: metadata() });
     if (path === "/api/access/check")
       return response({ results: operations.map(() => true) });
-    if (path === "/api/access/users") return response(list());
-    if (path === "/api/access/roles") return response(roleList);
+    if (path === "/api/access/users") {
+      const query = new URL(url, "https://test.invalid").searchParams;
+      const result = list();
+      return response({
+        ...result,
+        page: {
+          ...result.page,
+          pageIdx: Number(query.get("pageIdx") ?? 1),
+          pageSize: Number(query.get("pageSize") ?? 20),
+        },
+      });
+    }
+    if (path === "/api/access/roles")
+      return response(
+        new URL(url, "https://test.invalid").searchParams.get("pageSize") === "-1"
+          ? { ...roleList, page: { ...roleList.page, pageSize: -1 } }
+          : roleList,
+      );
     if (path === "/api/access/roles/detail")
       return response({ role: roles[1], permissions: metadata(false) });
     if (path === "/api/access/permissions")
@@ -425,7 +441,12 @@ describe("users and assignment workflows", () => {
         });
       return response({
         ...list(),
-        page: { pageIdx: 1, pageSize: 20, total: 21, totalPage: 2 },
+        page: {
+          pageIdx: Number(new URL(url, "https://test.invalid").searchParams.get("pageIdx") ?? 1),
+          pageSize: 20,
+          total: 21,
+          totalPage: 2,
+        },
         exhausted: false,
       });
     };

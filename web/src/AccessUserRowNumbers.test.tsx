@@ -180,12 +180,12 @@ describe("platform user page-local row numbers", () => {
       );
       fetcher.mockImplementation((url: string) => {
         const query = new URL(url, "http://localhost").searchParams;
+        const pageIdx = Number(query.get("pageIdx") ?? 1);
+        const pageSize = Number(query.get("pageSize") ?? 20);
+        const limit = pageSize === -1 ? 1000 : pageSize;
+        const start = (pageIdx - 1) * limit;
         return response(
-          result(
-            users,
-            Number(query.get("pageIdx")),
-            Number(query.get("pageSize")),
-          ),
+          result(users.slice(start, start + limit), pageIdx, pageSize, users.length),
         );
       });
       start();

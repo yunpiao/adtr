@@ -168,28 +168,74 @@ export async function accessRequest<T>(
     );
   return data as T;
 }
-export async function readAccessRoleList(
+function accessPageMatches(
   query: string,
-  signal: AbortSignal,
-): Promise<RoleList> {
-  const result = await accessRequest<RoleList>(`/roles?${query}`, signal);
+  result: { page: PageInfo; exhausted: boolean } | null,
+  rows: unknown,
+) {
   const params = new URLSearchParams(query);
   const pageIdx = Number(params.get("pageIdx") ?? 1);
   const pageSize = Number(params.get("pageSize") ?? 20);
   const limit = pageSize === -1 ? 1000 : pageSize;
   const page = result?.page;
-  if (
-    !page ||
-    page.pageIdx !== pageIdx ||
-    page.pageSize !== pageSize ||
-    !Number.isSafeInteger(page.total) ||
-    page.total < 0 ||
-    !Number.isSafeInteger(page.totalPage) ||
-    page.totalPage < 0 ||
-    typeof result.exhausted !== "boolean" ||
-    !Array.isArray(result.list) ||
-    result.list.length > limit
-  )
+  return (
+    !!page &&
+    page.pageIdx === pageIdx &&
+    page.pageSize === pageSize &&
+    Number.isSafeInteger(page.total) &&
+    page.total >= 0 &&
+    Number.isSafeInteger(page.totalPage) &&
+    page.totalPage >= 0 &&
+    typeof result?.exhausted === "boolean" &&
+    Array.isArray(rows) &&
+    rows.length <= limit
+  );
+}
+
+export async function readAccessUserList(
+  query: string,
+  signal: AbortSignal,
+): Promise<UserList> {
+  const result = await accessRequest<UserList>(`/users?${query}`, signal);
+  if (!accessPageMatches(query, result, result?.List))
+    throw new ApiError("invalid_response");
+
+  const ids = new Set<number>();
+  const names = new Set<string>();
+  // Rows are also targets for edit, delete and username-based assignment.
+  for (const user of result.List) {
+    if (
+      !user ||
+      !Number.isSafeInteger(user.ID) ||
+      user.ID < 1 ||
+      ids.has(user.ID) ||
+      typeof user.username !== "string" ||
+      !user.username ||
+      names.has(user.username) ||
+      typeof user.disabled !== "boolean" ||
+      typeof user.hasMfa !== "boolean" ||
+      !Number.isSafeInteger(user.priv) ||
+      !(
+        [
+          "passStrength", "role", "mobile", "email", "remark", "createTm",
+          "avatar", "pwdUpdateTm", "address", "realName", "department",
+          "post", "roleID", "roleName",
+        ] as const
+      ).every((field) => typeof user[field] === "string")
+    )
+      throw new ApiError("invalid_response");
+    ids.add(user.ID);
+    names.add(user.username);
+  }
+  return result;
+}
+
+export async function readAccessRoleList(
+  query: string,
+  signal: AbortSignal,
+): Promise<RoleList> {
+  const result = await accessRequest<RoleList>(`/roles?${query}`, signal);
+  if (!accessPageMatches(query, result, result?.list))
     throw new ApiError("invalid_response");
 
   // The server counts separately from the row query. Do not require the

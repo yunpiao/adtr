@@ -3,6 +3,7 @@ import { validPassword, validUsername } from "./api";
 import {
   accessRequest,
   queryString,
+  readAccessUserList,
   validUserFields,
   type AccessUser,
   type QueryValue,
@@ -111,7 +112,7 @@ function UsersList({
     setData(null);
     setSelected([]);
     void task.run(
-      (signal) => accessRequest<UserList>(`/users?${queryText}`, signal),
+      (signal) => readAccessUserList(queryText, signal),
       setData,
       true,
     );
