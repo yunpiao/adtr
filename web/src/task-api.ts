@@ -268,6 +268,8 @@ export const taskAPI = {
       !object(data) ||
       !object(data.page) ||
       !Array.isArray(data.tasks) ||
+      pageSize === null ||
+      data.tasks.length > pageSize ||
       !data.tasks.every(
         (task) =>
           validTask(task) &&
@@ -277,14 +279,18 @@ export const taskAPI = {
       ) ||
       typeof data.exhausted !== "boolean" ||
       pageIdx === null ||
-      pageSize === null ||
       data.page.pageIdx !== pageIdx ||
       data.page.pageSize !== pageSize ||
       !integer(data.page.total, 0) ||
       !integer(data.page.totalPage, 0)
     )
       throw new ApiError("invalid_response");
-    return data as unknown as TaskList;
+    const list = data as unknown as TaskList;
+    // The row query selects unique task IDs with LIMIT. Its separate count
+    // can legitimately differ after concurrent changes; don't bind row count to total.
+    if (new Set(list.tasks.map((task) => task.taskUUID)).size !== list.tasks.length)
+      throw new ApiError("invalid_response");
+    return list;
   },
   async kinds(signal: AbortSignal): Promise<TaskKind[]> {
     const data = await taskTransport("/kinds", signal);
