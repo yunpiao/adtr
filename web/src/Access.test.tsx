@@ -867,6 +867,27 @@ describe("roles and explicit function permissions", () => {
       /allow_auth|children|paths|checked|icon/,
     );
   });
+  it("keeps the permission editor hidden after a malformed read and recovers", async () => {
+    const nodes = metadata(false);
+    override = (url) =>
+      url.startsWith("/api/access/permissions?")
+        ? response({ permissions: [nodes[0], { ...nodes[1], auth: null }] })
+        : undefined;
+    render(<AccessPermissions context={context} roles={roles} />);
+    await fill("权限角色 ID", "role-custom");
+    await click("读取权限");
+    await screen.findByRole("alert");
+    expect(screen.queryByRole("group", { name: "功能授权" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "保存功能权限" }),
+    ).not.toBeInTheDocument();
+    expect(calls("/permissions/save")).toHaveLength(0);
+
+    override = () => undefined;
+    await click("读取权限");
+    expect(await screen.findByLabelText("用户管理：读取")).not.toBeChecked();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
   it("displays immutable builtin permissions without save controls", async () => {
     render(<AccessPermissions context={context} roles={roles} />);
     await click("读取权限");

@@ -272,6 +272,36 @@ export async function readAccessRoleList(
   return result;
 }
 
+export async function readAccessRolePermissions(
+  roleID: string,
+  signal: AbortSignal,
+): Promise<Permission[]> {
+  const data = await accessRequest<{ permissions: Permission[] } | null>(
+    `/permissions?${queryString({ roleID })}`,
+    signal,
+  );
+  const nodes = data?.permissions;
+  if (!Array.isArray(nodes) || nodes.length === 0)
+    throw new ApiError("invalid_response");
+
+  const seen = new Set<string>();
+  for (const node of nodes) {
+    if (
+      typeof node?.mark !== "string" ||
+      !node.mark ||
+      seen.has(node.mark) ||
+      typeof node.name !== "string" ||
+      typeof node.auth?.readable !== "boolean" ||
+      typeof node.auth?.writeable !== "boolean" ||
+      typeof node.allow_auth?.readable !== "boolean" ||
+      typeof node.allow_auth?.writeable !== "boolean"
+    )
+      throw new ApiError("invalid_response");
+    seen.add(node.mark);
+  }
+  return nodes;
+}
+
 export async function readRoleDetail(roleID: string, signal: AbortSignal) {
   const detail = await accessRequest<{
     role: Role;

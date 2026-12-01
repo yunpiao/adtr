@@ -10,6 +10,7 @@ import {
   permissionInputs,
   queryString,
   readAccessRoleList,
+  readAccessRolePermissions,
   readRoleDetail,
   validText,
   type Permission,
@@ -590,14 +591,10 @@ function PermissionsForm({
     [permissions, setPermissions] = useState<PermissionInput[]>([]);
   useEffect(() => {
     void task.run(
-      (signal) =>
-        accessRequest<{ permissions: Permission[] }>(
-          `/permissions?${queryString({ roleID })}`,
-          signal,
-        ),
-      (value) => {
-        setMetadata(value.permissions);
-        setPermissions(permissionInputs(value.permissions));
+      (signal) => readAccessRolePermissions(roleID, signal),
+      (nodes) => {
+        setPermissions(permissionInputs(nodes));
+        setMetadata(nodes);
       },
     );
   }, []);
