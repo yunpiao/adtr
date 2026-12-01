@@ -533,12 +533,26 @@ async function transport(
     if (signal.aborted) throw error;
     throw new ApiError("network");
   }
+  // A read denied by HTTP stays denied when a gateway omits the error JSON.
+  // Writes retain their proof errors and uncertain-result handling.
+  const readDenial =
+    body === undefined
+      ? response.status === 401
+        ? "unauthenticated"
+        : response.status === 403
+          ? "forbidden"
+          : undefined
+      : undefined;
   const data: unknown = await response.json().catch(() => {
-    throw new ApiError("invalid_response", response.status);
+    throw new ApiError(readDenial ?? "invalid_response", response.status);
   });
   if (!response.ok)
     throw new ApiError(
-      object(data) && typeof data.error === "string" ? data.error : "internal",
+      object(data) &&
+        typeof data.error === "string" &&
+        (!readDenial || data.error.trim() !== "")
+        ? data.error
+        : (readDenial ?? "internal"),
       response.status,
     );
   return data;
