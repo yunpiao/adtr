@@ -279,20 +279,24 @@ export const taskAPI = {
   },
   async kinds(signal: AbortSignal): Promise<TaskKind[]> {
     const data = await taskTransport("/kinds", signal);
-    if (
-      !object(data) ||
-      !Array.isArray(data.kinds) ||
-      !data.kinds.every(
-        (kind) =>
-          object(kind) &&
-          typeof kind.taskName === "string" &&
-          typeof kind.scope === "string" &&
-          integer(kind.payloadVersion, 1) &&
-          integer(kind.maxAttempts, 1) &&
-          integer(kind.timeoutSeconds, 1),
-      )
-    )
+    if (!object(data) || !Array.isArray(data.kinds))
       throw new ApiError("invalid_response");
+    const names = new Set<string>();
+    for (const kind of data.kinds) {
+      if (
+        !object(kind) ||
+        typeof kind.taskName !== "string" ||
+        !/^[a-z][a-z0-9_.]{0,63}$/u.test(kind.taskName) ||
+        names.has(kind.taskName) ||
+        (kind.scope !== "platform" && kind.scope !== "domain") ||
+        !integer(kind.payloadVersion, 1) ||
+        !integer(kind.maxAttempts, 1, 5) ||
+        // The registry exposes whole seconds, rounding sub-second timeouts down.
+        !integer(kind.timeoutSeconds, 0, 3600)
+      )
+        throw new ApiError("invalid_response");
+      names.add(kind.taskName);
+    }
     return data.kinds as TaskKind[];
   },
   async detail(
