@@ -413,13 +413,14 @@ function GroupForm({
                 return;
               }
               const checkedName = name;
+              setAvailability("");
               void exists.run(
                 async (signal) => {
                   const result = await resourceRequest<{ isExist: boolean }>(
                     `/groups/exists?${queryString({ name: checkedName })}`,
                     signal,
                   );
-                  if (typeof result.isExist !== "boolean")
+                  if (typeof result?.isExist !== "boolean")
                     throw new ApiError("invalid_response");
                   return result;
                 },
