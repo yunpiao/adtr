@@ -168,6 +168,52 @@ export async function accessRequest<T>(
     );
   return data as T;
 }
+export async function readAccessRoleList(
+  query: string,
+  signal: AbortSignal,
+): Promise<RoleList> {
+  const result = await accessRequest<RoleList>(`/roles?${query}`, signal);
+  const params = new URLSearchParams(query);
+  const pageIdx = Number(params.get("pageIdx") ?? 1);
+  const pageSize = Number(params.get("pageSize") ?? 20);
+  const limit = pageSize === -1 ? 1000 : pageSize;
+  const page = result?.page;
+  if (
+    !page ||
+    page.pageIdx !== pageIdx ||
+    page.pageSize !== pageSize ||
+    !Number.isSafeInteger(page.total) ||
+    page.total < 0 ||
+    !Number.isSafeInteger(page.totalPage) ||
+    page.totalPage < 0 ||
+    typeof result.exhausted !== "boolean" ||
+    !Array.isArray(result.list) ||
+    result.list.length > limit
+  )
+    throw new ApiError("invalid_response");
+
+  // The server counts separately from the row query. Do not require the
+  // returned row count to match that earlier total.
+  const seen = new Set<string>();
+  for (const role of result.list) {
+    if (
+      typeof role?.id !== "string" ||
+      !role.id ||
+      seen.has(role.id) ||
+      typeof role.name !== "string" ||
+      typeof role.remark !== "string" ||
+      typeof role.created !== "string" ||
+      !Number.isSafeInteger(role.userNum) ||
+      role.userNum < 0 ||
+      typeof role.allowEdit !== "boolean" ||
+      typeof role.allowDelete !== "boolean"
+    )
+      throw new ApiError("invalid_response");
+    seen.add(role.id);
+  }
+  return result;
+}
+
 export async function readRoleDetail(roleID: string, signal: AbortSignal) {
   const detail = await accessRequest<{
     role: Role;

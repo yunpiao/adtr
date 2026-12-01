@@ -9,6 +9,7 @@ import {
   accessRequest,
   permissionInputs,
   queryString,
+  readAccessRoleList,
   readRoleDetail,
   validText,
   type Permission,
@@ -167,7 +168,7 @@ function RolesList({
   useEffect(() => {
     setData(null);
     void task.run(
-      (signal) => accessRequest<RoleList>(`/roles?${queryText}`, signal),
+      (signal) => readAccessRoleList(queryText, signal),
       setData,
       true,
     );
