@@ -561,10 +561,14 @@ export const systemAPI = {
     type: "all" | "service" | "port" | "engine",
     signal: AbortSignal,
   ) {
-    return checked(
+    const result = checked(
       await transport(`/services?type=${type}`, signal),
       validHealth,
     );
+    // The server filters dependency rows, not worker activity, by this type.
+    if (type !== "all" && result.dependencies.some((row) => row.type !== type))
+      throw new ApiError("invalid_response");
+    return result;
   },
   async health(signal: AbortSignal) {
     return checked(await transport("/health", signal), validHealth);
