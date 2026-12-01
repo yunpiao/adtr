@@ -18,6 +18,15 @@ export const sessionError = (error: unknown) =>
 const retryRead = (error: unknown) =>
   error instanceof ApiError &&
   (error.status >= 500 || ["network", "invalid_response"].includes(error.code));
+function taskReadError(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.code === "network")
+      return "读取任务状态时连接中断，请等待重试或手动刷新。";
+    if (error.code === "invalid_response")
+      return "服务器返回的任务数据无法验证，请等待重试或手动刷新。";
+  }
+  return taskError(error);
+}
 // Each route/query owns a request generation. Cleanup also invalidates promises
 // from transports that ignore AbortSignal, so old views cannot reappear.
 export function useTaskRead<T>(
@@ -25,7 +34,7 @@ export function useTaskRead<T>(
   load: (signal: AbortSignal) => Promise<T>,
   sessionChanged: () => void,
   poll: (value: T) => boolean = () => false,
-  formatError: (error: unknown) => string = taskError,
+  formatError: (error: unknown) => string = taskReadError,
 ) {
   const [data, setData] = useState<T | null>(null),
     [error, setError] = useState(""),
