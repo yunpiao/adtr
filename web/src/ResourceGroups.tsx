@@ -16,6 +16,7 @@ import {
   parseCustomRoleIDs,
   readAssociatedResourceRoles,
   readResourceGroupDetail,
+  readResourceGroupList,
   resourceRequest,
   validGroupName,
   validResourceMark,
@@ -105,7 +106,7 @@ function GroupList({
   useEffect(() => {
     setData(null);
     void task.run(
-      (signal) => resourceRequest<ResourceList>(`/groups?${queryText}`, signal),
+      (signal) => readResourceGroupList(queryText, signal),
       setData,
       true,
     );

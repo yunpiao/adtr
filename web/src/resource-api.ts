@@ -190,6 +190,55 @@ export function parseTenant(
 export const groupDomainIDs = (group: ResourceInput) =>
   group.datas.flatMap((data) => data.resources);
 
+export async function readResourceGroupList(
+  query: string,
+  signal: AbortSignal,
+): Promise<ResourceList> {
+  const result = await resourceRequest<ResourceList>(`/groups?${query}`, signal);
+  const params = new URLSearchParams(query);
+  const pageIdx = Number(params.get("pageIdx") ?? 1);
+  const pageSize = Number(params.get("pageSize") ?? 20);
+  const page = result?.page;
+  const limit = pageSize === -1 ? 1000 : pageSize;
+  if (
+    !page ||
+    page.pageIdx !== pageIdx ||
+    page.pageSize !== pageSize ||
+    !Number.isSafeInteger(page.total) ||
+    page.total < 0 ||
+    !Number.isSafeInteger(page.totalPage) ||
+    page.totalPage < 0 ||
+    typeof result.exhausted !== "boolean" ||
+    !Array.isArray(result.metas) ||
+    result.metas.length > limit
+  )
+    throw new ApiError("invalid_response");
+
+  const seen = new Set<string>();
+  for (const group of result.metas) {
+    if (
+      typeof group?.id !== "string" ||
+      !group.id ||
+      seen.has(group.id) ||
+      typeof group.name !== "string" ||
+      typeof group.mark !== "string" ||
+      typeof group.createTime !== "string" ||
+      !Number.isSafeInteger(group.applyRoleCount) ||
+      group.applyRoleCount < 0 ||
+      !Array.isArray(group.datas) ||
+      !group.datas.every(
+        (data) =>
+          data?.appName === "ad" &&
+          Array.isArray(data.resources) &&
+          data.resources.every((resource) => typeof resource === "string"),
+      )
+    )
+      throw new ApiError("invalid_response");
+    seen.add(group.id);
+  }
+  return result;
+}
+
 export async function readResourceGroupDetail(id: string, signal: AbortSignal) {
   const result = await resourceRequest<{ meta: ResourceMeta }>(
     `/groups/detail?${queryString({ id })}`,
