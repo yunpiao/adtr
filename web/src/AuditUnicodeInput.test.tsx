@@ -29,6 +29,7 @@ const profile: Profile = {
   csrfToken: "synthetic-csrf",
 };
 let deleted = false;
+let auditTotal = 1;
 const row = (): AuditRow => ({
   ID: "auth.1",
   loginUser: "synthetic-user",
@@ -98,6 +99,7 @@ async function reasonForm(action: "delete" | "restore") {
 }
 beforeEach(() => {
   deleted = false;
+  auditTotal = 1;
   sessionStorage.clear();
   localStorage.clear();
   history.replaceState({}, "", "#audit");
@@ -112,13 +114,22 @@ beforeEach(() => {
         };
       else if (path === "/api/access/check")
         body = { results: auditOperations.map(() => true) };
-      else if (path === "/api/audit")
+      else if (path === "/api/audit") {
+        const params = new URL(String(url), "http://synthetic").searchParams;
+        const pageIdx = Number(params.get("pageIdx") ?? 1);
+        const pageSize = Number(params.get("pageSize") ?? 20);
+        const effectiveSize = pageSize === -1 ? 1001 : pageSize;
+        const start = (pageIdx - 1) * effectiveSize;
+        const totalPage = Math.ceil(auditTotal / effectiveSize);
         body = {
-          page: { pageIdx: 1, pageSize: 20, total: 1, totalPage: 1 },
-          List: [row()],
-          exhausted: true,
+          page: { pageIdx, pageSize, total: auditTotal, totalPage },
+          List: Array.from(
+            { length: Math.min(effectiveSize, Math.max(0, auditTotal - start)) },
+            (_, index) => ({ ...row(), ID: `auth.${start + index + 1}` }),
+          ),
+          exhausted: pageIdx >= totalPage,
         };
-      else if (path === "/api/audit/types")
+      } else if (path === "/api/audit/types")
         body = {
           events: ["login"],
           List: [
@@ -345,3 +356,39 @@ it.each(["   ", "bad\u0001reason"])(
     expect(calls("/delete")).toHaveLength(0);
   },
 );
+
+
+it("returns from an out-of-range audit page without changing the applied query", async () => {
+  auditTotal = 11;
+  await mount();
+  fireEvent.change(input(), { target: { value: "login" } });
+  fireEvent.change(screen.getByLabelText("每页审计数"), {
+    target: { value: "10" },
+  });
+  await act(async () => click("筛选审计"));
+  await act(async () => click("下一页"));
+  const selected = await screen.findByRole("checkbox", { name: "选择 auth.11" });
+  fireEvent.click(selected);
+
+  auditTotal = 1;
+  await act(async () => click("刷新审计列表"));
+  expect(await screen.findByText(/当前页超出最新查询结果范围/)).toBeVisible();
+  expect(screen.queryByText(/没有符合筛选条件的审计记录/)).toBeNull();
+  const previous = new URL(String(calls().at(-1)![0]), "http://synthetic");
+  expect(previous.searchParams.get("pageIdx")).toBe("2");
+  const before = calls().length;
+  await act(async () => click("返回最后一页"));
+  expect(calls()).toHaveLength(before + 1);
+  const restored = new URL(String(calls().at(-1)![0]), "http://synthetic");
+  previous.searchParams.set("pageIdx", "1");
+  expect(restored.search).toBe(previous.search);
+  expect(
+    await screen.findByRole("checkbox", { name: "选择 auth.1" }),
+  ).not.toBeChecked();
+  expect(screen.queryByRole("button", { name: "返回最后一页" })).toBeNull();
+
+  auditTotal = 0;
+  await act(async () => click("刷新审计列表"));
+  expect(await screen.findByText(/没有符合筛选条件的审计记录/)).toBeVisible();
+  expect(screen.queryByText(/当前页超出最新查询结果范围/)).toBeNull();
+});

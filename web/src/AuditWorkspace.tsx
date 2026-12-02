@@ -288,6 +288,18 @@ function AuditList({
     setSelected([]);
     setExpanded([]);
   };
+  const changePage = (page: number) => {
+    clearSelection();
+    setPage(page);
+  };
+  const current = read.data?.page;
+  const lastPage =
+    current &&
+    current.total > 0 &&
+    current.totalPage > 0 &&
+    current.pageIdx > current.totalPage
+      ? current.totalPage
+      : null;
   return (
     <section className="audit-list-panel" aria-label="审计查询工作区">
       <div className="audit-list-heading">
@@ -657,17 +669,29 @@ function AuditList({
               </tbody>
             </table>
           </div>
-          {read.data.List.length === 0 && (
-            <p role="status">没有符合筛选条件的审计记录。</p>
-          )}
+          {read.data.List.length === 0 &&
+            (lastPage === null ? (
+              <p role="status">没有符合筛选条件的审计记录。</p>
+            ) : (
+              <>
+                <p role="status">
+                  当前页超出最新查询结果范围，仍有符合筛选条件的记录。
+                </p>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={read.busy}
+                  onClick={() => changePage(lastPage)}
+                >
+                  返回最后一页
+                </button>
+              </>
+            ))}
           <Pagination
             page={read.data.page}
             exhausted={read.data.exhausted}
             busy={read.busy}
-            change={(page) => {
-              clearSelection();
-              setPage(page);
-            }}
+            change={changePage}
           />
         </>
       )}
