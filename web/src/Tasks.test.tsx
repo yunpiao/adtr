@@ -177,10 +177,25 @@ async function start() {
   render(<TaskWorkspace profile={profile} sessionChanged={vi.fn()} />);
   await screen.findByRole("table", { name: "任务列表" });
 }
-async function detail() {
+async function detail(archived = false) {
+  if (archived) {
+    const original = override;
+    override = (url, init) =>
+      url.startsWith("/api/tasks?") &&
+      new URL(url, "http://localhost").searchParams.get("visibility") === "archived"
+        ? response(list([{ ...task(), archived: true }]))
+        : original(url, init);
+  }
   await start();
+  if (archived) {
+    fill("任务可见性筛选", "archived");
+    click("筛选任务");
+    await screen.findByText("已归档", { exact: true });
+  }
   click(`详情 ${task().taskUUID}`);
   await screen.findByRole("list", { name: "持久化任务事件" });
+  if (archived)
+    expect(calls("/detail").at(-1)?.[0]).toContain("visibility=all");
 }
 
 describe("task transport", () => {
@@ -987,7 +1002,7 @@ describe("original operational bundle task navigation", () => {
       url.startsWith("/api/tasks/detail")
         ? response(bundleDetail({ ...bundleTask(), ...change }))
         : undefined;
-    await detail();
+    await detail("archived" in change);
     expectNoLink();
     expectReadOnlyEntry();
   });
@@ -1389,7 +1404,7 @@ describe("specialized dictionary and asset export task controls", () => {
   it.each(["archived", "platform"])("does not mount computer cancellation for %s generic detail", async (mode) => {
     const current = { ...specialTask("computer_assets.v3.export"), ...(mode === "archived" ? { archived: true } : mode === "platform" ? { domainId: "platform" } : {}) };
     override = (url) => url.startsWith("/api/tasks/detail") ? response(taskDetail(current)) : undefined;
-    await detail();
+    await detail(mode === "archived");
     expect(screen.queryByRole("region", { name: "任务原计算机导出取消" })).toBeNull();
     expectNoGenericAction();
   });
@@ -1408,7 +1423,7 @@ describe("specialized dictionary and asset export task controls", () => {
   it.each(["archived", "platform"])("does not mount group cancellation for %s generic detail", async (mode) => {
     const current = { ...specialTask("group_assets.v3.export"), ...(mode === "archived" ? { archived: true } : mode === "platform" ? { domainId: "platform" } : {}) };
     override = (url) => url.startsWith("/api/tasks/detail") ? response(taskDetail(current)) : undefined;
-    await detail();
+    await detail(mode === "archived");
     expect(screen.queryByRole("region", { name: "任务原组导出取消" })).toBeNull();
     expectNoGenericAction();
   });

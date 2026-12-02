@@ -326,7 +326,12 @@ export const taskAPI = {
     if (!object(data) || !validTaskTimeline(data.events))
       throw new ApiError("invalid_response");
     assertTask(data.task);
-    if (data.task.taskUUID !== id) throw new ApiError("invalid_response");
+    if (
+      data.task.taskUUID !== id ||
+      (visibility === "active" && data.task.archived) ||
+      (visibility === "archived" && !data.task.archived)
+    )
+      throw new ApiError("invalid_response");
     return data as unknown as TaskDetail;
   },
   async submit(

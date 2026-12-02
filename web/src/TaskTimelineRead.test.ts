@@ -60,6 +60,27 @@ it("accepts an empty timeline and retains the archived request path", async () =
     expect.objectContaining({ method: "GET", signal }),
   );
 });
+it.each([
+  ["active", true],
+  ["archived", false],
+] as const)("rejects a mismatched archived flag for %s detail", async (visibility, archived) => {
+  respond({ task: { ...task, archived }, events: [] });
+  await expect(
+    taskAPI.detail(task.taskUUID, new AbortController().signal, visibility),
+  ).rejects.toMatchObject({ code: "invalid_response" });
+});
+
+it.each([false, true])("accepts archived=%s in all-mode detail", async (archived) => {
+  const value = { task: { ...task, archived }, events: [] };
+  const fetcher = respond(value);
+  const { signal } = new AbortController();
+  await expect(taskAPI.detail(task.taskUUID, signal, "all")).resolves.toEqual(value);
+  expect(fetcher).toHaveBeenCalledWith(
+    "/api/tasks/detail?taskUUID=task-synthetic&visibility=all",
+    expect.objectContaining({ method: "GET", signal }),
+  );
+});
+
 it("accepts exactly the documented backend maximum event count", async () => {
   const value = input(Array.from({ length: 1000 }, (_, index) => event(index + 1)));
   respond(value);
