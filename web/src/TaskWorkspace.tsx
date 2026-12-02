@@ -516,6 +516,7 @@ function TasksList({
 }) {
   const panel = useRef<HTMLDetailsElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const restored = useRef(false);
   const text = queryString({ ...query });
   const read = useTaskRead(
@@ -527,12 +528,16 @@ function TasksList({
   useLayoutEffect(() => {
     if (!read.data || restored.current) return;
     restored.current = true;
-    if (listReturn.focusTaskId) {
-      const target = list.current?.querySelector<HTMLButtonElement>(
-        `button[data-task-id="${listReturn.focusTaskId}"]`,
-      );
-      target?.focus({ preventScroll: true });
+    if (!listReturn.focusTaskId) return;
+    const target = Array.from(
+      list.current?.querySelectorAll<HTMLButtonElement>("button[data-task-id]") ??
+        [],
+    ).find((button) => button.dataset.taskId === listReturn.focusTaskId);
+    if (target) {
+      target.focus({ preventScroll: true });
       window.scrollTo?.(0, listReturn.scrollY);
+    } else {
+      heading.current?.focus();
     }
   }, [read.data, listReturn]);
   const goToPage = (pageIdx: number) => changeQuery({ ...query, pageIdx });
@@ -557,7 +562,9 @@ function TasksList({
     <div className="task-queue-panel" ref={list}>
       <div className="task-queue-heading">
         <div>
-          <h3>执行队列</h3>
+          <h3 ref={heading} tabIndex={-1}>
+            执行队列
+          </h3>
           <p>仅显示当前授权范围内、符合筛选的任务</p>
         </div>
         <div className="actions compact">

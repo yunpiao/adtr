@@ -279,6 +279,30 @@ describe("task transport", () => {
   });
 });
 describe("task workspace", () => {
+  it.each([true, false])(
+    "restores focus after task detail when the original row is visible: %s",
+    async (rowVisible) => {
+      let rows = [task("succeeded")];
+      override = (url) =>
+        url.split("?")[0] === "/api/tasks" ? response(list(rows)) : undefined;
+      await start();
+      const label = `详情 ${rows[0].taskUUID}`;
+      click(label);
+      await screen.findByRole("button", { name: "返回任务列表" });
+      if (!rowVisible) rows = [];
+      vi.mocked(window.scrollTo).mockClear();
+      click("返回任务列表");
+      const target = rowVisible
+        ? await screen.findByRole("button", { name: label })
+        : screen.getByRole("heading", { name: "执行队列" });
+      await waitFor(() => expect(target).toHaveFocus());
+      if (rowVisible)
+        expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+      else expect(window.scrollTo).not.toHaveBeenCalled();
+      expect(calls("/submit")).toHaveLength(0);
+    },
+  );
+
   it("requires server menu AND checks, and never derives privilege from platform_admin", async () => {
     override = (url) =>
       url === "/api/access/check"
