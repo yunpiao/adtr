@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError } from "./api";
 import { queryString, type QueryValue } from "./access-api";
 import {
@@ -48,9 +48,17 @@ export default function ResourceGroups({
     pageSize: 20,
     sort: false,
   });
+  const listHeading = useRef<HTMLHeadingElement>(null);
+  const restoreListFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (view.kind !== "list" || !restoreListFocus.current) return;
+    restoreListFocus.current = false;
+    listHeading.current?.focus();
+  }, [view.kind, revision]);
   const done = (
     message = "已返回资源组列表，请核对最新服务器状态。取消不能撤销已提交的修改。",
   ) => {
+    restoreListFocus.current = true;
     setView({ kind: "list" });
     setNotice(message);
     setRevision((n) => n + 1);
@@ -62,7 +70,9 @@ export default function ResourceGroups({
   };
   return (
     <>
-      <h3>资源组</h3>
+      <h3 ref={listHeading} tabIndex={-1}>
+        资源组
+      </h3>
       {notice && (
         <p className="success" role="status">
           {notice}
