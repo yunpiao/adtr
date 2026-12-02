@@ -272,7 +272,13 @@ export const validStorage = (v: unknown): v is StorageView =>
       object(x) &&
       integer(x.alarmPercent, 85, 90) &&
       integer(x.revision) &&
-      (x.alarmExceeded === null || typeof x.alarmExceeded === "boolean"),
+      // StorageTx only evaluates alarms against an available measurement.
+      x.alarmExceeded ===
+        (v.availability === "available" &&
+        x.availability === "available" &&
+        typeof x.percent === "number"
+          ? x.percent >= x.alarmPercent
+          : null),
   ) &&
   integer(v.total, 0, 32) &&
   integer(v.page, 1) &&
