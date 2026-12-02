@@ -535,6 +535,17 @@ function TasksList({
       window.scrollTo?.(0, listReturn.scrollY);
     }
   }, [read.data, listReturn]);
+  const goToPage = (pageIdx: number) => changeQuery({ ...query, pageIdx });
+  const current = read.data?.page;
+  // Count and returned rows can reflect different database observations.
+  const lastCountedPage =
+    current &&
+    current.total > 0 &&
+    current.totalPage > 0 &&
+    current.totalPage === Math.ceil(current.total / current.pageSize) &&
+    current.pageIdx > current.totalPage
+      ? current.totalPage
+      : null;
   const applied = [
     query.taskName && `种类：${query.taskName}`,
     query.domainId && `范围：${query.domainId}`,
@@ -721,12 +732,29 @@ function TasksList({
               </tbody>
             </table>
           </div>
-          {!read.data.tasks.length && <p role="status">没有符合条件的任务。</p>}
+          {!read.data.tasks.length &&
+            (lastCountedPage === null ? (
+              <p role="status">没有符合条件的任务。</p>
+            ) : (
+              <>
+                <p role="status">
+                  当前页没有任务，已超出本次计数的页数。可返回最后一页重新读取。
+                </p>
+                <button
+                  className="secondary"
+                  type="button"
+                  disabled={read.busy}
+                  onClick={() => goToPage(lastCountedPage)}
+                >
+                  返回最后一页任务
+                </button>
+              </>
+            ))}
           <Pagination
             page={read.data.page}
             exhausted={read.data.exhausted}
             busy={read.busy}
-            change={(pageIdx) => changeQuery({ ...query, pageIdx })}
+            change={goToPage}
           />
         </>
       )}

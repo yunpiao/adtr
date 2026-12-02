@@ -353,6 +353,68 @@ describe("task workspace", () => {
       screen.queryByRole("option", { name: /全部/ }),
     ).not.toBeInTheDocument();
   });
+  it("returns from an out-of-range task page without dropping its filters", async () => {
+    let total = 11;
+    override = (url) => {
+      if (!url.startsWith("/api/tasks?")) return undefined;
+      const params = new URL(url, "http://localhost").searchParams;
+      const pageIdx = Number(params.get("pageIdx"));
+      const pageSize = Number(params.get("pageSize"));
+      const offset = (pageIdx - 1) * pageSize;
+      const tasks = Array.from(
+        { length: Math.max(0, Math.min(pageSize, total - offset)) },
+        (_, i) => ({
+          ...task(
+            "succeeded",
+            `00000000-0000-4000-8000-${String(offset + i + 1).padStart(12, "0")}`,
+          ),
+          archived: params.get("visibility") === "archived",
+        }),
+      );
+      return response({
+        page: { pageIdx, pageSize, total, totalPage: Math.ceil(total / pageSize) },
+        tasks,
+        exhausted: offset + tasks.length >= total,
+      });
+    };
+    await start();
+    fill("任务种类筛选", "infrastructure.health");
+    fill("域 ID 筛选", "platform");
+    fill("任务状态筛选", "succeeded");
+    fill("任务可见性筛选", "archived");
+    fill("每页任务数", "10");
+    click("筛选任务");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "下一页" })).toBeEnabled(),
+    );
+    click("下一页");
+    await screen.findByRole("button", {
+      name: "详情 00000000-0000-4000-8000-000000000011",
+    });
+    total = 1;
+    click("刷新任务列表");
+    const recover = await screen.findByRole("button", {
+      name: "返回最后一页任务",
+    });
+    expect(screen.getByText(/已超出本次计数的页数/)).toBeVisible();
+    expect(screen.queryByText("没有符合条件的任务。")).toBeNull();
+    const before = calls("").length;
+    const previous = new URL(calls("").at(-1)![0], "http://localhost");
+    expect(previous.searchParams.get("pageIdx")).toBe("2");
+    fireEvent.click(recover);
+    await screen.findByRole("button", {
+      name: "详情 00000000-0000-4000-8000-000000000001",
+    });
+    expect(calls("")).toHaveLength(before + 1);
+    const recovered = new URL(calls("").at(-1)![0], "http://localhost");
+    previous.searchParams.set("pageIdx", "1");
+    expect(recovered.search).toBe(previous.search);
+
+    total = 0;
+    click("刷新任务列表");
+    expect(await screen.findByText("没有符合条件的任务。")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "返回最后一页任务" })).toBeNull();
+  });
   it("renders actual result and cancellation race, then stops polling at terminal", async () => {
     let state: TaskState = "cancel_requested";
     override = (url) =>
