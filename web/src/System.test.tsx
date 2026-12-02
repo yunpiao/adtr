@@ -703,6 +703,50 @@ describe("system read-only route restoration", () => {
 });
 
 describe("system health contract", () => {
+  it.each([
+    { status: { LoadAverage: undefined } },
+    { status: { LoadAverage: { one: 1, five: 2 } } },
+    { status: { LoadAverage: { one: -1, five: 2, fifteen: 3 } } },
+    { version: { modified: "false" } },
+    { version: { modified: undefined } },
+    { version: { engineVersionTimestamp: undefined } },
+    { version: { engineVersionTimestamp: Number.MAX_SAFE_INTEGER + 1 } },
+    { version: { majorVersionTimestamp: 1.5 } },
+  ])("rejects malformed system info fields: %j", async (patch) => {
+    const full = info();
+    const value = {
+      ...full,
+      status: { ...full.status, ...patch.status },
+      version: { ...full.version, ...patch.version },
+    };
+    override = (url) => url === "/api/system/info" ? response(value) : undefined;
+    await expect(
+      systemAPI.info(new AbortController().signal),
+    ).rejects.toMatchObject({ code: "invalid_response" });
+  });
+  it("preserves nullable and exact system info measurements and metadata", async () => {
+    const full = info();
+    const unavailable = {
+      ...full,
+      status: { ...full.status, LoadAverage: null },
+    };
+    const measured = {
+      ...full,
+      status: { ...full.status, LoadAverage: { one: 0, five: 0.25, fifteen: 101 } },
+      version: {
+        ...full.version,
+        engineVersionTimestamp: 0,
+        majorVersionTimestamp: -1,
+        modified: false,
+      },
+    };
+    const signal = new AbortController().signal;
+    for (const value of [unavailable, measured]) {
+      override = (url) => url === "/api/system/info" ? response(value) : undefined;
+      await expect(systemAPI.info(signal)).resolves.toEqual(value);
+    }
+  });
+
   it("preserves distinct observations recorded within the same Unix second", async () => {
     const query: HistoryInput = {
       instance: "local-api",

@@ -432,6 +432,11 @@ export interface SystemHealth {
   };
 }
 const nullableString = (v: unknown) => v === null || typeof v === "string";
+const nullableLoadAverages = (v: unknown): boolean =>
+  v === null ||
+  (object(v) && number(v.one) && number(v.five) && number(v.fifteen));
+const nullableVersionTimestamp = (v: unknown): boolean =>
+  v === null || integer(v, Number.MIN_SAFE_INTEGER);
 const validInfo = (v: unknown): v is SystemInfo =>
   object(v) &&
   object(v.status) &&
@@ -439,7 +444,11 @@ const validInfo = (v: unknown): v is SystemInfo =>
     percent((v.status as Record<string, unknown>)[k]),
   ) &&
   (v.status.bootTime === null || integer(v.status.bootTime)) &&
+  nullableLoadAverages(v.status.LoadAverage) &&
   object(v.version) &&
+  nullableVersionTimestamp(v.version.engineVersionTimestamp) &&
+  nullableVersionTimestamp(v.version.majorVersionTimestamp) &&
+  (v.version.modified === null || typeof v.version.modified === "boolean") &&
   ["engineVersion", "majorVersion", "OSVersion", "revision"].every((k) =>
     nullableString((v.version as Record<string, unknown>)[k]),
   ) &&
