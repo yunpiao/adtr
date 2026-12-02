@@ -242,6 +242,20 @@ export async function readAccessUserList(
   return result;
 }
 
+function isAccessRoleRow(role: Role | null | undefined): role is Role {
+  return (
+    typeof role?.id === "string" &&
+    role.id !== "" &&
+    typeof role.name === "string" &&
+    typeof role.remark === "string" &&
+    typeof role.created === "string" &&
+    Number.isSafeInteger(role.userNum) &&
+    role.userNum >= 0 &&
+    typeof role.allowEdit === "boolean" &&
+    typeof role.allowDelete === "boolean"
+  );
+}
+
 export async function readAccessRoleList(
   query: string,
   signal: AbortSignal,
@@ -254,18 +268,7 @@ export async function readAccessRoleList(
   // returned row count to match that earlier total.
   const seen = new Set<string>();
   for (const role of result.list) {
-    if (
-      typeof role?.id !== "string" ||
-      !role.id ||
-      seen.has(role.id) ||
-      typeof role.name !== "string" ||
-      typeof role.remark !== "string" ||
-      typeof role.created !== "string" ||
-      !Number.isSafeInteger(role.userNum) ||
-      role.userNum < 0 ||
-      typeof role.allowEdit !== "boolean" ||
-      typeof role.allowDelete !== "boolean"
-    )
+    if (!isAccessRoleRow(role) || seen.has(role.id))
       throw new ApiError("invalid_response");
     seen.add(role.id);
   }
@@ -293,7 +296,10 @@ export async function readAccessRolePermissions(
     `/permissions?${queryString({ roleID })}`,
     signal,
   );
-  const nodes = data?.permissions;
+  return validPermissionNodes(data?.permissions);
+}
+
+function validPermissionNodes(nodes: Permission[] | null | undefined) {
   if (!Array.isArray(nodes) || nodes.length === 0)
     throw new ApiError("invalid_response");
 
@@ -319,13 +325,15 @@ export async function readRoleDetail(roleID: string, signal: AbortSignal) {
   const detail = await accessRequest<{
     role: Role;
     permissions: Permission[];
-  }>(`/roles/detail?${queryString({ roleID })}`, signal);
+  } | null>(`/roles/detail?${queryString({ roleID })}`, signal);
   if (
     !roleID ||
-    detail?.role?.id !== roleID ||
-    !Array.isArray(detail.permissions)
+    !detail ||
+    !isAccessRoleRow(detail.role) ||
+    detail.role.id !== roleID
   )
     throw new ApiError("invalid_response");
+  validPermissionNodes(detail.permissions);
   return detail;
 }
 export const accessMessages: Record<string, string> = {

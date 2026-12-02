@@ -13,7 +13,18 @@ function detail(id: string) {
       created: "2026-11-30T00:00:00Z",
       dataSrc: {},
     },
-    permissions: [],
+    permissions: [
+      {
+        mark: "roles",
+        name: "Roles",
+        auth: { readable: false, writeable: false },
+        allow_auth: { readable: true, writeable: true },
+        children: [],
+        paths: [],
+        checked: false,
+        icon: "roles",
+      },
+    ],
   };
 }
 
@@ -39,6 +50,23 @@ describe("role detail read", () => {
     { role: {}, permissions: [] },
     null,
     { ...detail("selected"), permissions: null },
+    { ...detail("selected"), permissions: [] },
+    { ...detail("selected"), permissions: [null] },
+    {
+      ...detail("selected"),
+      permissions: [
+        detail("selected").permissions[0],
+        detail("selected").permissions[0],
+      ],
+    },
+    {
+      ...detail("selected"),
+      role: { ...detail("selected").role, allowEdit: "false" },
+    },
+    {
+      ...detail("selected"),
+      role: { ...detail("selected").role, userNum: -1 },
+    },
   ])("rejects an unusable detail response (%j)", async (response) => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(response)));
     await expect(
