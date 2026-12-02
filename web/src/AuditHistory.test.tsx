@@ -378,7 +378,7 @@ describe("persisted export history DOM", () => {
       );
       return response(
         history(
-          q.get("sortTm") === "1" ? rows.reverse() : rows,
+          q.get("sortTm") === "1" ? rows : rows.reverse(),
           pageIdx,
           pageSize,
           pageSize + 1,
@@ -390,7 +390,7 @@ describe("persisted export history DOM", () => {
       Array.from(
         { length: 20 },
         (_, i) =>
-          `00000000-0000-4000-8000-${String(i + 100).padStart(12, "0")}`,
+          `00000000-0000-4000-8000-${String(119 - i).padStart(12, "0")}`,
       ),
     );
     fill("每页导出数", "10");
@@ -423,7 +423,7 @@ describe("persisted export history DOM", () => {
       Array.from(
         { length: 10 },
         (_, i) =>
-          `00000000-0000-4000-8000-${String(109 - i).padStart(12, "0")}`,
+          `00000000-0000-4000-8000-${String(100 + i).padStart(12, "0")}`,
       ),
     );
     clicks("下一页");
@@ -469,7 +469,7 @@ describe("persisted export history DOM", () => {
     };
     override = (url) =>
       url.startsWith("/api/audit/exports/history")
-        ? response(history([changed, invalid]))
+        ? response(history([invalid, changed]))
         : undefined;
     await start();
     expect(

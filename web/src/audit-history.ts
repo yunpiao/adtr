@@ -224,17 +224,21 @@ export function parseHistory(
     })
   )
     return invalid();
-  // Compare the server's creation timestamps without rounding submilliseconds.
-  // Equal instants are valid regardless of their fractional spelling.
-  let previous = "";
-  for (const { createdAt } of value.list) {
-    const current = comparableUTC(createdAt);
-    if (
-      previous !== "" &&
-      (query.sortTm === 1 ? previous > current : previous < current)
-    )
-      return invalid();
-    previous = current;
+  // PostgreSQL sorts by creation time, then task_id COLLATE "C" in the
+  // same direction. Canonical ASCII UUIDs compare in that order in JS.
+  let previous: { time: string; id: string } | undefined;
+  for (const { createdAt, taskUUID } of value.list) {
+    const time = comparableUTC(createdAt);
+    if (previous) {
+      const descending = query.sortTm === -1;
+      if (
+        (descending ? previous.time < time : previous.time > time) ||
+        (previous.time === time &&
+          (descending ? previous.id < taskUUID : previous.id > taskUUID))
+      )
+        return invalid();
+    }
+    previous = { time, id: taskUUID };
   }
   return value as unknown as ExportHistory;
 }

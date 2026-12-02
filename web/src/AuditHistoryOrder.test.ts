@@ -78,6 +78,32 @@ describe("audit export history creation-time order", () => {
   it("accepts equal instants expressed with different fractional precision", () => {
     const equal = response([same, first]);
     expect(parseHistory(equal, emptyHistoryQuery())).toBe(equal);
+    const reverse = response([first, same]);
+    expect(parseHistory(reverse, { ...emptyHistoryQuery(), sortTm: 1 })).toBe(reverse);
+  });
+
+  it("rejects equal timestamps whose UUIDs disagree with descending sort", () => {
+    expect(() =>
+      parseHistory(response([second, first, same]), emptyHistoryQuery()),
+    ).toThrow("invalid_response");
+  });
+
+  it("rejects equal timestamps whose UUIDs disagree with ascending sort", () => {
+    expect(() =>
+      parseHistory(response([previous, same, first]), {
+        ...emptyHistoryQuery(),
+        sortTm: 1,
+      }),
+    ).toThrow("invalid_response");
+  });
+
+  it("enforces the same UUID tie-break in bounded-all mode", () => {
+    expect(() =>
+      parseHistory(response([first, same], -1), {
+        ...emptyHistoryQuery(),
+        pageSize: -1,
+      }),
+    ).toThrow("invalid_response");
   });
 
   it("keeps legitimate empty and single-row pages", () => {
