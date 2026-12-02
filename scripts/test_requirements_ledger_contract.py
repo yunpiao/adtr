@@ -167,6 +167,24 @@ class RequirementsLedgerContract(unittest.TestCase):
 
         self.assert_rejected(mutate, "invalid workbook source row or sheet")
 
+    def test_mapping_lists_cannot_be_replaced_by_objects_with_the_same_keys(self):
+        for key in ("field_records", "ui_records"):
+            with self.subTest(key=key):
+                def change(ledger):
+                    feature = next(f for f in ledger["features"] if f[key])
+                    feature[key] = dict.fromkeys(feature[key], None)
+
+                self.assert_rejected(change, f"{key} must be an array of record IDs")
+
+    def test_mapping_list_types_fail_with_a_contract_error(self):
+        for key in ("field_records", "ui_records"):
+            for value in (None, "", [None], [{}], [False]):
+                with self.subTest(key=key, value=value):
+                    def change(ledger):
+                        ledger["features"][0][key] = value
+
+                    self.assert_rejected(change, f"{key} must be an array of record IDs")
+
     def test_duplicate_field_ownership_is_rejected(self):
         def mutate(ledger):
             first, second = [

@@ -146,6 +146,15 @@ def main():
             group_by_issue.setdefault(issue, group) == group,
             f"{issue}: feature issue maps to multiple groups",
         )
+    # A JSON object with record IDs as keys otherwise iterates, sorts and
+    # hashes identically to the required array of IDs.
+    for feature in features:
+        for key in ("field_records", "ui_records"):
+            records = feature.get(key)
+            require(
+                isinstance(records, list) and all(isinstance(record, str) for record in records),
+                f"{feature['id']}: {key} must be an array of record IDs",
+            )
     field_ids = [record for feature in features for record in feature["field_records"]]
     unique_fields = set(field_ids)
     require(len(field_ids) == len(unique_fields), "duplicate field record")
