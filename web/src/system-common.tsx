@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, type Profile } from "./api";
 import {
   systemError,
+  systemReadError,
   type Availability,
   type SystemOperation,
 } from "./system-api";
@@ -45,7 +46,7 @@ export function useSystemRead<T>(
         setData(null);
         setBusy(false);
         if (sessionError(error)) callbacks.current.sessionChanged();
-        else setError(systemError(error));
+        else setError(systemReadError(error));
         if (
           pollMs &&
           error instanceof ApiError &&

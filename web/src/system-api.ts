@@ -694,3 +694,13 @@ export function systemError(error: unknown) {
             `系统健康请求失败（${error.code}），请重新读取。`)))
     : "系统健康请求失败，请重新读取服务器状态。";
 }
+
+export function systemReadError(error: unknown) {
+  if (error instanceof ApiError) {
+    if (error.code === "network")
+      return "读取系统健康数据时连接中断，已清除旧数据。请检查连接后刷新。";
+    if (error.code === "invalid_response")
+      return "服务器返回的系统健康数据无法确认，已清除旧数据。请刷新；若仍失败，请检查服务日志。";
+  }
+  return systemError(error);
+}

@@ -1843,8 +1843,26 @@ describe("system SOC diagnostic workspace", () => {
         : undefined;
     await start();
     click("平台依赖健康");
-    await screen.findByText(/服务器.*无法确认/);
+    const error = await screen.findByText(/服务器返回的系统健康数据无法确认/);
+    expect(error).toHaveTextContent("请刷新");
+    expect(error).not.toHaveTextContent("阈值");
     expect(screen.queryByRole("region", { name: "依赖诊断工作台" })).toBeNull();
+  });
+  it("explains a health read connection failure and recovers on refresh", async () => {
+    await openHealth();
+    override = (url) =>
+      url === "/api/system/health"
+        ? Promise.reject(new TypeError("synthetic connection error"))
+        : undefined;
+    click("刷新平台依赖健康");
+    const error = await screen.findByText(/读取系统健康数据时连接中断/);
+    expect(error).toHaveTextContent("检查连接后刷新");
+    expect(error).not.toHaveTextContent("阈值");
+    expect(screen.queryByRole("region", { name: "依赖诊断工作台" })).toBeNull();
+    override = () => undefined;
+    click("刷新平台依赖健康");
+    await screen.findByRole("region", { name: "依赖诊断工作台" });
+    expect(screen.queryByText(/读取系统健康数据时连接中断/)).toBeNull();
   });
   it("never calls an all-unconfigured filtered response healthy", async () => {
     const raw = health();
@@ -2243,7 +2261,7 @@ describe("container memory contract and interface", () => {
     override = (url) =>
       url === "/api/system/info" ? response(value) : undefined;
     render(<SystemWorkspace profile={profile} sessionChanged={vi.fn()} />);
-    await screen.findByText(/服务器结果无法确认/);
+    await screen.findByText(/服务器返回的系统健康数据无法确认/);
     expect(
       screen.queryByRole("region", { name: "容器内存观测" }),
     ).not.toBeInTheDocument();
