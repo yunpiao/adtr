@@ -136,7 +136,7 @@ const history = (query: URLSearchParams) => ({
   sampleIntervalSeconds: 15,
 });
 const health = () => ({
-  result: "degraded",
+  result: "healthy",
   checkedAt: now,
   dependencies: [
     {
@@ -1766,6 +1766,7 @@ describe("system SOC diagnostic workspace", () => {
   }
   function workerHealth() {
     const raw = health();
+    raw.result = "degraded";
     raw.dependencies.push({
       id: "worker",
       name: "ADTR worker",
@@ -1812,6 +1813,38 @@ describe("system SOC diagnostic workspace", () => {
     expect(calls("/health")).toHaveLength(1);
     fireEvent.click(screen.getByLabelText("只看异常或未知依赖"));
     expect(within(table).getAllByRole("row")).toHaveLength(4);
+  });
+  it.each(["wrong-result", "repeated-id", "empty-id"] as const)(
+    "rejects %s in a filtered dependency response",
+    async (defect) => {
+      const raw = health();
+      const port = raw.dependencies[0];
+      raw.dependencies = [port];
+      if (defect === "wrong-result") raw.result = "degraded";
+      if (defect === "repeated-id") raw.dependencies.push({ ...port });
+      if (defect === "empty-id") port.id = "";
+      const url = "/api/system/services?type=port";
+      override = (path) => (path === url ? response(raw) : undefined);
+      await expect(
+        systemAPI.services("port", new AbortController().signal),
+      ).rejects.toMatchObject({ code: "invalid_response" });
+      raw.result = "healthy";
+      port.id = "postgresql";
+      raw.dependencies = [port];
+      await expect(
+        systemAPI.services("port", new AbortController().signal),
+      ).resolves.toEqual(raw);
+    },
+  );
+  it("does not present contradictory dependency evidence as healthy", async () => {
+    override = (url) =>
+      url === "/api/system/health"
+        ? response({ ...workerHealth(), result: "healthy" })
+        : undefined;
+    await start();
+    click("平台依赖健康");
+    await screen.findByText(/服务器.*无法确认/);
+    expect(screen.queryByRole("region", { name: "依赖诊断工作台" })).toBeNull();
   });
   it("never calls an all-unconfigured filtered response healthy", async () => {
     const raw = health();
@@ -2252,6 +2285,7 @@ describe("container memory health diagnostics", () => {
     ["unhealthy", "visible_limit_reached"],
   ])("explains %s evidence and next steps", async (status, reason) => {
     const raw = health();
+    raw.result = "degraded";
     raw.dependencies.push({
       id: "container-memory",
       name: "Runtime cgroup memory",

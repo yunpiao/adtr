@@ -487,6 +487,15 @@ const validHealth = (v: unknown): v is SystemHealth =>
       date(d.checkedAt) &&
       nullableDate(d.observedAt),
   ) &&
+  v.dependencies.every((d) => d.id.trim() !== "") &&
+  new Set(v.dependencies.map((d) => d.id)).size === v.dependencies.length &&
+  // The server folds only the returned dependency rows, not Worker activity.
+  v.result ===
+    (v.dependencies.some(
+      (d) => d.status === "unknown" || d.status === "unhealthy",
+    )
+      ? "degraded"
+      : "healthy") &&
   object(v.worker) &&
   available(v.worker.availability) &&
   (v.worker.reason === undefined || typeof v.worker.reason === "string") &&
