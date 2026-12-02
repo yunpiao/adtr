@@ -108,6 +108,15 @@ function UsersList({
   const task = useAccessTask(context.sessionChanged);
   const keywordInput = useRef<HTMLInputElement>(null);
   const queryText = queryString(query);
+  const page = data?.page;
+  const recoveryPage =
+    data && data.List.length === 0 && page && page.total > 0 &&
+    page.pageSize > 0 && page.totalPage === Math.ceil(page.total / page.pageSize) &&
+    page.pageIdx > page.totalPage
+      ? page.totalPage
+      : null;
+  const changePage = (pageIdx: number) =>
+    setQuery((previous) => ({ ...previous, pageIdx }));
   useEffect(() => {
     setData(null);
     setSelected([]);
@@ -411,12 +420,27 @@ function UsersList({
               </tbody>
             </table>
           </div>
-          {data.List.length === 0 && <p role="status">没有符合条件的用户。</p>}
+          {data.List.length === 0 &&
+            (recoveryPage === null ? (
+              <p role="status">没有符合条件的用户。</p>
+            ) : (
+              <div>
+                <p role="status">当前页已超出用户列表范围。</p>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={task.busy}
+                  onClick={() => changePage(recoveryPage)}
+                >
+                  返回最后一页用户
+                </button>
+              </div>
+            ))}
           <Pagination
             page={data.page}
             exhausted={data.exhausted}
             busy={task.busy}
-            change={(pageIdx) => setQuery({ ...query, pageIdx })}
+            change={changePage}
           />
         </>
       )}
