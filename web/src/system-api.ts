@@ -357,10 +357,21 @@ export function validHistory(v: unknown, query: HistoryInput): v is History {
         previousIndex = sampleIndex;
       }
     }
-    return ["max", "min", "avg", "current"].every((k) =>
-      value.length
-        ? dataStatistics[k] !== null && validPercent(dataStatistics[k])
-        : dataStatistics[k] === null,
+    const { min, max, avg, current } = dataStatistics;
+    if (!value.length)
+      return [min, max, avg, current].every((n) => n === null);
+    if (![min, max, avg, current].every((n) => n !== null && validPercent(n)))
+      return false;
+    // historyData uses the same float64 samples for the graph and summary.
+    // The decimal strings round-trip to those numbers. Keep the server's
+    // addition order rather than using differently rounded display values.
+    const samples = value.map(Number);
+    const total = samples.reduce((sum, n) => sum + n, 0);
+    return (
+      min === Math.min(...samples) &&
+      max === Math.max(...samples) &&
+      current === samples[samples.length - 1] &&
+      avg === total / samples.length
     );
   });
 }
