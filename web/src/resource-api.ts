@@ -94,12 +94,23 @@ export async function resourceRequest<T>(
     if (signal.aborted) throw error;
     throw new ApiError("network");
   }
+  // Proxies may return an empty or non-JSON denial instead of the API envelope.
+  const readDenial =
+    body !== undefined
+      ? undefined
+      : response.status === 401
+        ? "unauthenticated"
+        : response.status === 403
+          ? "forbidden"
+          : undefined;
   const data = await response.json().catch(() => {
-    throw new ApiError("invalid_response", response.status);
+    throw new ApiError(readDenial ?? "invalid_response", response.status);
   });
   if (!response.ok)
     throw new ApiError(
-      typeof data?.error === "string" ? data.error : "internal",
+      typeof data?.error === "string" && (!readDenial || data.error.trim())
+        ? data.error
+        : (readDenial ?? "internal"),
       response.status,
     );
   return data as T;
