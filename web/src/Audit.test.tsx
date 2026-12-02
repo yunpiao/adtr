@@ -387,6 +387,25 @@ describe("audit transport unit contracts", () => {
       auditAPI.list(all + "&pageSize=-1", signal()),
     ).rejects.toMatchObject({ code: "invalid_response" });
   });
+  it("rejects navigation metadata that disagrees with the audit count", async () => {
+    const query = "pageIdx=2&pageSize=20";
+    const rowPage = {
+      ...list(),
+      page: { pageIdx: 2, pageSize: 20, total: 21, totalPage: 2 },
+      exhausted: true,
+    };
+    for (const invalid of [
+      { ...rowPage, page: { ...rowPage.page, totalPage: 3 } },
+      { ...rowPage, exhausted: false },
+    ]) {
+      override = () => response(invalid);
+      await expect(auditAPI.list(query, signal())).rejects.toMatchObject({
+        code: "invalid_response",
+      });
+    }
+    override = () => response(rowPage);
+    await expect(auditAPI.list(query, signal())).resolves.toEqual(rowPage);
+  });
   it("parses domain-scoped operation-account audit IDs without admitting mismatched sources", async () => {
     override = () =>
       response(
@@ -1311,8 +1330,13 @@ describe("audit stale-data and pagination regressions", () => {
       const pageSize = Number(query.get("pageSize"));
       return response({
         ...list(),
-        page: { pageIdx, pageSize, total: 11, totalPage: 2 },
-        exhausted: pageIdx === 2,
+        page: {
+          pageIdx,
+          pageSize,
+          total: 11,
+          totalPage: Math.ceil(11 / pageSize),
+        },
+        exhausted: pageIdx * pageSize >= 11,
       });
     };
     await start();

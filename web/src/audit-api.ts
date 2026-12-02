@@ -337,6 +337,16 @@ export const auditAPI = {
       typeof v.exhausted !== "boolean"
     )
       throw new ApiError("invalid_response");
+    const { pageIdx, pageSize, total, totalPage } = v.page;
+    // ListTx computes both navigation fields from the same matched count.
+    const effectiveSize = pageSize === -1 ? 1001 : pageSize;
+    const expectedPages = Math.ceil(total / effectiveSize);
+    if (
+      (pageSize === -1 && total > 1000) ||
+      totalPage !== expectedPages ||
+      v.exhausted !== (pageIdx >= expectedPages)
+    )
+      throw new ApiError("invalid_response");
     return v as unknown as AuditList;
   },
   async types(signal: AbortSignal): Promise<AuditTypes> {
