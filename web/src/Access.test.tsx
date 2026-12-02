@@ -867,6 +867,34 @@ describe("roles and explicit function permissions", () => {
       /allow_auth|children|paths|checked|icon/,
     );
   });
+  it("clears a previous role-name result when edited or rechecked", async () => {
+    render(<AccessRoles context={context} />);
+    await screen.findByRole("table");
+    await click("新增角色");
+    await fill("角色名称", "New Role");
+    await click("检查角色名称");
+    await screen.findByText(/角色名称当前可用/);
+    expect(calls("/roles/exists").at(-1)![0]).toContain("name=New+Role");
+
+    await fill("角色名称", "Another Role");
+    expect(screen.queryByText(/角色名称当前可用/)).not.toBeInTheDocument();
+    await click("检查角色名称");
+    await screen.findByText(/角色名称当前可用/);
+    override = (url) =>
+      url.startsWith("/api/access/roles/exists?")
+        ? response({ exists: "false" })
+        : undefined;
+    await click("检查角色名称");
+    await screen.findByRole("alert");
+    expect(screen.queryByText(/角色名称当前可用|角色名称已存在/)).not.toBeInTheDocument();
+
+    override = (url) =>
+      url.startsWith("/api/access/roles/exists?")
+        ? response({ exists: true })
+        : undefined;
+    await click("检查角色名称");
+    await screen.findByText("角色名称已存在");
+  });
   it("keeps the permission editor hidden after a malformed read and recovers", async () => {
     const nodes = metadata(false);
     override = (url) =>

@@ -6,10 +6,10 @@ import {
   validRoleUsersTarget,
 } from "./role-users-read";
 import {
-  accessRequest,
   permissionInputs,
   queryString,
   readAccessRoleList,
+  readAccessRoleNameExists,
   readAccessRolePermissions,
   readRoleDetail,
   validText,
@@ -457,6 +457,7 @@ function RoleForm({
               <input
                 name="roleName"
                 defaultValue={currentRole?.name ?? ""}
+                onChange={() => setExists("")}
                 readOnly={mode === "detail"}
                 required
               />
@@ -467,6 +468,7 @@ function RoleForm({
                   type="button"
                   className="secondary"
                   onClick={(event) => {
+                    setExists("");
                     const name = String(
                       new FormData(event.currentTarget.form!).get("roleName") ??
                         "",
@@ -476,14 +478,10 @@ function RoleForm({
                       return;
                     }
                     void task.run(
-                      (signal) =>
-                        accessRequest<{ exists: boolean }>(
-                          `/roles/exists?${queryString({ name })}`,
-                          signal,
-                        ),
-                      (data) =>
+                      (signal) => readAccessRoleNameExists(name, signal),
+                      (taken) =>
                         setExists(
-                          data.exists
+                          taken
                             ? "角色名称已存在"
                             : "角色名称当前可用，提交时仍由服务器检查",
                         ),

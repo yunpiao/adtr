@@ -272,6 +272,19 @@ export async function readAccessRoleList(
   return result;
 }
 
+export async function readAccessRoleNameExists(
+  name: string,
+  signal: AbortSignal,
+): Promise<boolean> {
+  const data = await accessRequest<{ exists: boolean } | null>(
+    `/roles/exists?${queryString({ name })}`,
+    signal,
+  );
+  if (typeof data?.exists !== "boolean")
+    throw new ApiError("invalid_response");
+  return data.exists;
+}
+
 export async function readAccessRolePermissions(
   roleID: string,
   signal: AbortSignal,
