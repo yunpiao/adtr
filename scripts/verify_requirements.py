@@ -38,7 +38,7 @@ def frozen_mapping_sha256(workbook_sha, features):
     rows = sorted(
         [
             f["id"], f["group"], f["issue"], f["source_sheet"], f["source_row"],
-            sorted(f["field_records"]), sorted(set(f["ui_records"])),
+            sorted(f["field_records"]), sorted(f["ui_records"]),
         ]
         for f in features
     )
@@ -150,8 +150,16 @@ def main():
     unique_fields = set(field_ids)
     require(len(field_ids) == len(unique_fields), "duplicate field record")
     require(unique_fields == {f"FLD-{index:04d}" for index in range(1, 3259)}, "field mapping reduced")
-    # Shared UI controls may legitimately be referenced by multiple features.
-    ui_ids = {record for feature in features for record in feature["ui_records"]}
+    # Sharing a control across features is valid; repeating one association is not.
+    ui_ids = set()
+    for feature in features:
+        controls = feature["ui_records"]
+        unique_controls = set(controls)
+        require(
+            len(controls) == len(unique_controls),
+            f"{feature['id']}: duplicate UI control on feature",
+        )
+        ui_ids.update(unique_controls)
     require(ui_ids == {f"UI-{index:04d}" for index in range(1, 805)}, "UI mapping reduced")
     workbook = ledger.get("source_workbook")
     require(isinstance(workbook, dict), "invalid source workbook")

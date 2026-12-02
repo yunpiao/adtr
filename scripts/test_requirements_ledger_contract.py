@@ -189,6 +189,13 @@ class RequirementsLedgerContract(unittest.TestCase):
 
         self.assert_rejected(mutate, "field mapping reduced")
 
+    def test_duplicate_ui_control_on_same_feature_is_rejected(self):
+        def mutate(ledger):
+            controls = next(f for f in ledger["features"] if f["ui_records"])["ui_records"]
+            controls.append(controls[0])
+
+        self.assert_rejected(mutate, "duplicate UI control on feature")
+
     def test_source_mapping_reassignment_is_rejected_without_changing_totals(self):
         for key in ("source_row", "field_records", "ui_records"):
             with self.subTest(key=key):
