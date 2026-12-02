@@ -71,6 +71,16 @@ export default function AuditHistory({
     context.sessionChanged,
     (value) => value.list.some((row) => !terminal(row.state)),
   );
+  const data = read.data;
+  const recoveryPage =
+    data &&
+    data.list.length === 0 &&
+    data.page.total > 0 &&
+    data.page.totalPage > 0 &&
+    data.page.pageIdx > data.page.totalPage
+      ? data.page.totalPage
+      : null;
+  const changePage = (pageIdx: number) => change({ ...query, pageIdx });
   return (
     <>
       <h3>导出历史</h3>
@@ -169,9 +179,22 @@ export default function AuditHistory({
       {read.busy && <p role="status">正在读取导出历史…</p>}
       {read.data && (
         <>
-          {!read.data.list.length && (
-            <p role="status">当前页没有符合条件的可见导出。</p>
-          )}
+          {!read.data.list.length &&
+            (recoveryPage === null ? (
+              <p role="status">当前页没有符合条件的可见导出。</p>
+            ) : (
+              <div>
+                <p role="status">当前页已超出导出历史范围。</p>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={read.busy}
+                  onClick={() => changePage(recoveryPage)}
+                >
+                  返回最后一页导出
+                </button>
+              </div>
+            ))}
           <div className="table-scroll">
             <table aria-label="导出历史记录">
               <thead>
@@ -250,7 +273,7 @@ export default function AuditHistory({
             page={read.data.page}
             exhausted={read.data.exhausted}
             busy={read.busy}
-            change={(pageIdx) => change({ ...query, pageIdx })}
+            change={changePage}
           />
         </>
       )}
