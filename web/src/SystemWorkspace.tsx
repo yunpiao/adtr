@@ -462,7 +462,7 @@ const graphLabels: Record<GraphType, string> = {
 function Resources({ context }: { context: SystemContext }) {
   const [range, setRange] = useState(900),
     [graph, setGraph] = useState<GraphType>("cpu_basic"),
-    [storageId, setStorageId] = useState("runtime-root"),
+    [storageId, setStorageId] = useState<string | null>(null),
     [selection, setSelection] = useState("900"),
     [draftStart, setDraftStart] = useState(""),
     [draftEnd, setDraftEnd] = useState(""),
@@ -471,7 +471,7 @@ function Resources({ context }: { context: SystemContext }) {
       null,
     );
   const serverTime = useRef<number | null>(null);
-  const queryKey = `${fixed ? `${fixed.startTime}:${fixed.endTime}` : `rolling:${range}`}:${graph}:${storageId}`;
+  const queryKey = `${fixed ? `${fixed.startTime}:${fixed.endTime}` : `rolling:${range}`}:${graph}:${JSON.stringify(storageId)}`;
   const read = useSystemRead(
     queryKey,
     async (signal) => {
@@ -491,9 +491,13 @@ function Resources({ context }: { context: SystemContext }) {
             ? systemAPI.storage(1, 50, signal)
             : Promise.resolve(null),
         ]);
+        // Only the automatic selection may fall back to another target.
+        // A missing explicit target must not be replaced by a different disk.
         const selectedStorage =
-          storage?.storage.find((item) => item.id === storageId) ??
-          storage?.storage[0];
+          storageId === null
+            ? (storage?.storage.find((item) => item.id === "runtime-root") ??
+              storage?.storage[0])
+            : storage?.storage.find((item) => item.id === storageId);
         const missingStorage = graph === "disk_usage" && !selectedStorage;
         const endTime = Math.floor(Date.parse(current.checkedAt) / 1000),
           query: HistoryInput = {
@@ -624,10 +628,15 @@ function Resources({ context }: { context: SystemContext }) {
       {graph === "disk_usage" && (
         <Field label="已登记存储目标">
           <select
-            value={read.data?.query.storageId ?? storageId}
-            disabled={!read.data?.storage?.storage.length}
-            onChange={(e) => setStorageId(e.target.value)}
+            value={storageId ?? ""}
+            disabled={!read.data?.storage?.storage.length && storageId === null}
+            onChange={(e) => setStorageId(e.target.value || null)}
           >
+            <option value="">自动选择（优先 runtime-root）</option>
+            {storageId !== null &&
+              !read.data?.storage?.storage.some((s) => s.id === storageId) && (
+                <option value={storageId}>{storageId} · 当前列表未返回</option>
+              )}
             {(read.data?.storage?.storage ?? []).map((s) => (
               <option key={s.id} value={s.id}>
                 {s.id} · {s.mount}
@@ -657,9 +666,13 @@ function Resources({ context }: { context: SystemContext }) {
             />
           ) : (
             <p role="status">
-              {read.data.missingStorage
-                ? "没有可读取的已登记存储目标，无法查询文件系统历史。"
-                : "当前账户没有资源历史读取权限。"}
+              {!context.can("GET /api/system/resources/history")
+                ? "当前账户没有资源历史读取权限。"
+                : read.data.missingStorage &&
+                    storageId !== null &&
+                    !!read.data.storage?.storage.length
+                  ? "当前已登记存储列表未返回所选目标。请重新选择目标或刷新，未查询其他磁盘的历史。"
+                  : "没有可读取的已登记存储目标，无法查询文件系统历史。"}
             </p>
           )}
         </>
@@ -716,7 +729,7 @@ function HistoryView({
       )}
       {query.graphType === "disk_usage" && (
         <p className="warning">
-          此历史属于 API 运行环境文件系统，不代表 PostgreSQL
+          存储目标：{query.storageId}。此历史属于 API 运行环境文件系统，不代表 PostgreSQL
           数据盘或容器磁盘配额。
         </p>
       )}

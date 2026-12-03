@@ -235,7 +235,11 @@ beforeEach(() => {
     if (path === "/api/system/resources/current") return response(current());
     if (path === "/api/system/resources/history")
       return response(history(new URLSearchParams(query)));
-    if (path === "/api/system/storage") return response(storage());
+    if (path === "/api/system/storage")
+      return response({
+        ...storage(),
+        pageSize: Number(new URLSearchParams(query).get("pageSize")),
+      });
     if (path === "/api/system/services" || path === "/api/system/health")
       return response(health());
     if (path === "/api/system/storage/settings") {
@@ -849,7 +853,7 @@ describe("system health interface", () => {
   it("does not invent disk history targets when trusted storage registration is empty", async () => {
     override = (url) =>
       url.split("?")[0] === "/api/system/storage"
-        ? response({ ...storage(), storage: [], total: 0 })
+        ? response({ ...storage(), storage: [], total: 0, pageSize: 50 })
         : undefined;
     await start();
     click("资源与历史");
@@ -1327,7 +1331,7 @@ describe("system health interface", () => {
     let items = [disk, { ...disk, id: "registered-test", mount: "/test" }];
     override = (url) =>
       url.split("?")[0] === "/api/system/storage"
-        ? response({ ...storage(), storage: items, total: items.length })
+        ? response({ ...storage(), storage: items, total: items.length, pageSize: 50 })
         : undefined;
     await start();
     click("资源与历史");
@@ -1357,6 +1361,13 @@ describe("system health interface", () => {
     expect(query.get("startTime")).toBe(String(seconds - 7200));
     expect(query.get("endTime")).toBe(String(seconds));
     const count = calls("/resources/history").length;
+    items = [disk];
+    click("刷新资源与历史");
+    await screen.findByText(/当前已登记存储列表未返回所选目标/);
+    expect(calls("/resources/history")).toHaveLength(count);
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("已登记存储目标")).toHaveValue("registered-test");
+
     items = [];
     click("刷新资源与历史");
     await screen.findByText(
@@ -1364,6 +1375,19 @@ describe("system health interface", () => {
     );
     expect(calls("/resources/history")).toHaveLength(count);
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
+
+    items = [disk];
+    click("刷新资源与历史");
+    await screen.findByText(/当前已登记存储列表未返回所选目标/);
+    fill("已登记存储目标", "");
+    await screen.findByRole("img", { name: /2 个实际样本/ });
+    const recovered = new URL(
+      calls("/resources/history").at(-1)![0],
+      "http://local",
+    ).searchParams;
+    expect(recovered.get("storageId")).toBe("runtime-root");
+    expect(recovered.get("startTime")).toBe(query.get("startTime"));
+    expect(recovered.get("endTime")).toBe(query.get("endTime"));
   });
   it("renders an empty fixed window without substituting current observations", async () => {
     await start();
