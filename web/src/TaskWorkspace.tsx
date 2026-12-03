@@ -300,7 +300,7 @@ function Workspace({ profile, sessionChanged }: WorkspaceProps) {
   const changeQuery = (next: TaskListQuery) => {
     if (!validTaskListQuery(next)) {
       setNotice(
-        "筛选条件无效：域 ID 仅支持字母、数字、点、下划线或短横线，最长 128 字符；任务种类最多 64 个 UTF-8 字节。请修改后重新筛选。",
+        "筛选条件无效：域 ID 仅支持字母、数字、点、下划线或短横线，最长 128 字符；任务种类必须是有效 Unicode，最多 64 个 UTF-8 字节。请修改后重新筛选。",
       );
       return;
     }
@@ -515,6 +515,7 @@ function TasksList({
   listReturn: TaskListReturn;
 }) {
   const panel = useRef<HTMLDetailsElement>(null);
+  const taskNameInput = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const restored = useRef(false);
@@ -594,13 +595,16 @@ function TasksList({
           className="filters"
           aria-label="任务筛选条件"
           onSubmit={(event) => {
+            // FormData converts lone surrogates to U+FFFD; validate the raw input.
+            const taskName = taskNameInput.current?.value;
             const v = readValues(event);
+            if (taskName === undefined) return;
             const next = {
               pageIdx: 1,
               pageSize: Number(v.pageSize),
               domainId: v.domainId,
               state: v.state as TaskListQuery["state"],
-              taskName: v.taskName,
+              taskName,
               visibility: (v.visibility ?? "") as TaskListQuery["visibility"],
             };
             changeQuery(next);
@@ -613,6 +617,7 @@ function TasksList({
           <div className="form-grid">
             <Field label="任务种类筛选">
               <input
+                ref={taskNameInput}
                 name="taskName"
                 defaultValue={query.taskName}
                 maxLength={64}
