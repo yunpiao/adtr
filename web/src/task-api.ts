@@ -179,7 +179,7 @@ export function validTask(value: unknown): value is Task {
       typeof value.nextAttemptAt === "string")
   );
 }
-// Detail records and events project Go time.Time values. Date.parse alone normalizes
+// Read records and events project Go time.Time values. Date.parse alone normalizes
 // nonexistent dates and 24:00; keep the original RFC3339Nano text intact.
 function validTaskReadTimestamp(value: string): boolean {
   const match = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(value);
@@ -189,6 +189,15 @@ function validTaskReadTimestamp(value: string): boolean {
   const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
   const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   return Number(dayText) <= days[month - 1];
+}
+function validTaskReadTimes(task: Task): boolean {
+  return (
+    validTaskReadTimestamp(task.createdAt) &&
+    validTaskReadTimestamp(task.updatedAt) &&
+    (task.terminalAt === null || validTaskReadTimestamp(task.terminalAt)) &&
+    (task.nextAttemptAt === undefined ||
+      validTaskReadTimestamp(task.nextAttemptAt))
+  );
 }
 function assertTask(value: unknown): asserts value is Task {
   if (!validTask(value)) throw new ApiError("invalid_response");
@@ -285,6 +294,7 @@ export const taskAPI = {
       !data.tasks.every(
         (task) =>
           validTask(task) &&
+          validTaskReadTimes(task) &&
           (!taskName || task.taskName === taskName) &&
           (!domainId || task.domainId === domainId) &&
           (!state || task.state === state),
@@ -345,10 +355,7 @@ export const taskAPI = {
     assertTask(data.task);
     if (
       data.task.taskUUID !== id ||
-      !validTaskReadTimestamp(data.task.createdAt) ||
-      !validTaskReadTimestamp(data.task.updatedAt) ||
-      (data.task.terminalAt !== null && !validTaskReadTimestamp(data.task.terminalAt)) ||
-      (data.task.nextAttemptAt !== undefined && !validTaskReadTimestamp(data.task.nextAttemptAt)) ||
+      !validTaskReadTimes(data.task) ||
       (visibility === "active" && data.task.archived) ||
       (visibility === "archived" && !data.task.archived)
     )
