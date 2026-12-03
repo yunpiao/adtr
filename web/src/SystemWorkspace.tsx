@@ -60,10 +60,10 @@ export default function SystemWorkspace({
   sessionChanged: () => void;
 }) {
   // Restore only exact read-only routes; editors and unknown suffixes start safe.
-  const [tab, setTab] = useState<Tab>(
+  const [requestedTab, setRequestedTab] = useState<Tab | null>(
       () =>
         tabs.find((t) => window.location.hash === `#system/${t.id}`)?.id ??
-        "overview",
+        null,
     ),
     [revision, setRevision] = useState(0);
   const gate = useSystemRead(
@@ -98,6 +98,14 @@ export default function SystemWorkspace({
     can: (operation) =>
       gate.data?.results[systemOperations.indexOf(operation)] === true,
   };
+  const grantedTabs = tabs.filter((t) => context.can(t.operation));
+  // No explicit route: open the first readable panel in navigation order.
+  // An explicitly denied route must not silently open a different panel.
+  const activeTab =
+    requestedTab === null
+      ? grantedTabs[0]
+      : grantedTabs.find((t) => t.id === requestedTab);
+  const tab = activeTab?.id;
   return (
     <div className="system-workspace system-soc">
       <header className="system-soc-heading">
@@ -122,16 +130,15 @@ export default function SystemWorkspace({
       )}
       {gate.data?.readable && (
         <>
-          <nav className="access-tabs" aria-label="系统健康分类">
-            {tabs
-              .filter((t) => context.can(t.operation))
-              .map((t) => (
+          {grantedTabs.length > 0 && (
+            <nav className="access-tabs" aria-label="系统健康分类">
+              {grantedTabs.map((t) => (
                 <button
                   key={t.id}
                   className={tab === t.id ? "selected" : ""}
                   aria-current={tab === t.id ? "page" : undefined}
                   onClick={() => {
-                    setTab(t.id);
+                    setRequestedTab(t.id);
                     setRevision((n) => n + 1);
                     window.history.pushState({}, "", `#system/${t.id}`);
                   }}
@@ -139,12 +146,15 @@ export default function SystemWorkspace({
                   {t.label}
                 </button>
               ))}
-          </nav>
-          {!context.can(tabs.find((t) => t.id === tab)!.operation) && (
+            </nav>
+          )}
+          {grantedTabs.length === 0 ? (
+            <p role="status">当前账户没有可读取的系统健康分类。</p>
+          ) : !activeTab ? (
             <p role="status">
               当前账户没有此项读取权限，请选择已获授权的分类。
             </p>
-          )}
+          ) : null}
           <div className="system-soc-panel" key={`${tab}-${revision}`}>
             {tab === "overview" && context.can("GET /api/system/info") && (
               <Overview context={context} />

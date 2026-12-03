@@ -459,6 +459,46 @@ describe("system read-only route restoration", () => {
     },
   );
 
+  it.each(["#system", "#system/storage/settings/runtime-root"])(
+    "opens the first permitted read panel for %s without changing the URL",
+    async (hash) => {
+      window.history.replaceState({}, "", hash);
+      const historyLength = window.history.length;
+      override = (url) =>
+        url === "/api/access/check"
+          ? response({
+              results: systemOperations.map(
+                (operation) => operation === "GET /api/system/health",
+              ),
+            })
+          : undefined;
+      render(<App />);
+      await screen.findByRole("table", { name: "实际依赖检查" });
+      expectSelected("平台依赖健康");
+      expect(window.location.hash).toBe(hash);
+      expect(window.history.length).toBe(historyLength);
+      expect(calls("/health")).toHaveLength(1);
+      expect(calls("/info")).toHaveLength(0);
+      expect(calls("/storage")).toHaveLength(0);
+      expectNoProofOrWrite();
+    },
+  );
+
+  it("explains when the menu is visible but no reader is granted", async () => {
+    window.history.replaceState({}, "", "#system");
+    override = (url) =>
+      url === "/api/access/check"
+        ? response({ results: systemOperations.map(() => false) })
+        : undefined;
+    render(<App />);
+    await screen.findByText("当前账户没有可读取的系统健康分类。");
+    expect(
+      screen.queryByRole("navigation", { name: "系统健康分类" }),
+    ).not.toBeInTheDocument();
+    expectNoReader();
+    expectNoProofOrWrite();
+  });
+
   it.each(routes)(
     "does not mount a manually addressed %s reader when just its operation is denied",
     async (tab, label, endpoint) => {
