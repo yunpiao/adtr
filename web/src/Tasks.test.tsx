@@ -82,7 +82,12 @@ const task = (
   visibilityVersion: 0,
 });
 const list = (tasks = [task()]) => ({
-  page: { pageIdx: 1, pageSize: 20, total: tasks.length, totalPage: 1 },
+  page: {
+    pageIdx: 1,
+    pageSize: 20,
+    total: tasks.length,
+    totalPage: Math.ceil(tasks.length / 20),
+  },
   tasks,
   exhausted: true,
 });
@@ -346,10 +351,19 @@ describe("task workspace", () => {
       const pageSize = Number(params.get("pageSize"));
       const total = 11;
       const totalPage = Math.ceil(total / pageSize);
+      const selected = task("succeeded");
+      const offset = (pageIdx - 1) * pageSize;
+      const tasks = Array.from(
+        { length: Math.min(pageSize, Math.max(0, total - offset)) },
+        (_, index) => ({
+          ...selected,
+          taskUUID: `00000000-0000-4000-8000-${String(offset + index + 1).padStart(12, "0")}`,
+        }),
+      );
       return response({
-        ...list([task("succeeded")]),
+        ...list(tasks),
         page: { pageIdx, pageSize, total, totalPage },
-        exhausted: pageIdx >= totalPage,
+        exhausted: offset + tasks.length >= total,
       });
     };
     await start();

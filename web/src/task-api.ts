@@ -298,9 +298,14 @@ export const taskAPI = {
     )
       throw new ApiError("invalid_response");
     const list = data as unknown as TaskList;
-    // The row query selects unique task IDs with LIMIT. Its separate count
-    // can legitimately differ after concurrent changes; don't bind row count to total.
-    if (new Set(list.tasks.map((task) => task.taskUUID)).size !== list.tasks.length)
+    // COUNT and SELECT can see different rows, but Go derives totalPage from
+    // that count and exhausted from the same count plus the returned row count.
+    const { total, totalPage } = list.page;
+    if (
+      totalPage !== Math.ceil(total / pageSize) ||
+      list.exhausted !== ((pageIdx - 1) * pageSize + list.tasks.length >= total) ||
+      new Set(list.tasks.map((task) => task.taskUUID)).size !== list.tasks.length
+    )
       throw new ApiError("invalid_response");
     return list;
   },
