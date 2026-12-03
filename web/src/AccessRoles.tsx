@@ -636,7 +636,7 @@ function PermissionsForm({
   const task = useMutation(context, done),
     [metadata, setMetadata] = useState<Permission[] | null>(null),
     [permissions, setPermissions] = useState<PermissionInput[]>([]);
-  useEffect(() => {
+  const readPermissions = () => {
     void task.run(
       (signal) => readAccessRolePermissions(roleID, signal),
       (nodes) => {
@@ -644,6 +644,9 @@ function PermissionsForm({
         setMetadata(nodes);
       },
     );
+  };
+  useEffect(() => {
+    readPermissions();
   }, []);
   const editable =
     context.can("POST /api/access/permissions/save") &&
@@ -664,6 +667,11 @@ function PermissionsForm({
       <h3>角色权限：{roleID}</h3>
       <ErrorNotice error={task.error} />
       {task.busy && !metadata && <p role="status">正在读取功能权限…</p>}
+      {!metadata && !task.busy && task.error && (
+        <button type="button" className="secondary" onClick={readPermissions}>
+          重试读取此角色权限
+        </button>
+      )}
       {metadata && (
         <>
           <fieldset disabled={task.busy}>

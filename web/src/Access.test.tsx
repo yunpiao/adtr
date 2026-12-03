@@ -911,8 +911,15 @@ describe("roles and explicit function permissions", () => {
     ).not.toBeInTheDocument();
     expect(calls("/permissions/save")).toHaveLength(0);
 
+    await fill("权限角色 ID", "viewer");
+    expect(calls("/permissions")).toHaveLength(1);
     override = () => undefined;
-    await click("读取权限");
+    await click("重试读取此角色权限");
+    expect(calls("/permissions").map(([url]) => url)).toEqual([
+      "/api/access/permissions?roleID=role-custom",
+      "/api/access/permissions?roleID=role-custom",
+    ]);
+    expect(calls("/permissions/save")).toHaveLength(0);
     expect(await screen.findByLabelText("用户管理：读取")).not.toBeChecked();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
