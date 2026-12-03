@@ -27,6 +27,9 @@ for (const [name, value, idx, size] of [
   ["first numbered page", envelope(1, 2, 3, [admin, viewer], false), 1, 2],
   ["last numbered page", envelope(2, 2, 3, [custom], true), 2, 2],
   ["valid out-of-range page", envelope(3, 2, 3, [], true), 3, 2],
+  ["short numbered page after a removal", envelope(1, 2, 3, [admin], false), 1, 2],
+  ["empty numbered page after a removal", envelope(2, 2, 3, [], false), 2, 2],
+  ["grown numbered page after an addition", envelope(2, 2, 2, [viewer, custom], true), 2, 2],
 ] as const) {
   it(`preserves the ${name} and its exact request`, async () => {
     const f = respond(value);
@@ -41,7 +44,9 @@ for (const [name, value, idx, size] of [
 for (const [name, value, idx, size] of [
   ["wrong page size in all mode", envelope(1, 20, 1, [viewer], true), 1, -1],
   ["wrong page", envelope(2, 2, 3, [custom], true), 1, 2],
-  ["incomplete numbered page", envelope(1, 2, 3, [admin], false), 1, 2],
+  ["over-limit numbered rows", envelope(1, 2, 3, [admin, viewer, custom], true), 1, 2],
+  ["false exhaustion after removal", envelope(2, 2, 3, [], true), 2, 2],
+  ["all response with more rows than counted", envelope(1, -1, 0, [viewer], true), 1, -1],
   ["incomplete all response", envelope(1, -1, 2, [viewer], true), 1, -1],
   ["false exhaustion", envelope(1, -1, 1, [viewer], false), 1, -1],
   ["duplicate role", envelope(1, -1, 2, [viewer, viewer], true), 1, -1],

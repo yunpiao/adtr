@@ -569,7 +569,11 @@ function AssociationList({
               ))}
             </ul>
           ) : (
-            <p>没有关联角色。</p>
+            <p role="status">
+              {data.page.total > 0
+                ? "当前页没有关联角色，请刷新列表重新核对。"
+                : "没有关联角色。"}
+            </p>
           )}
           <Pagination
             page={data.page}

@@ -300,7 +300,10 @@ export async function readAssociatedResourceRoles(
     (all && page.total > limit) ||
     page.totalPage !== Math.ceil(page.total / limit) ||
     !Array.isArray(result.details) ||
-    result.details.length !== Math.min(limit, Math.max(0, page.total - offset)) ||
+    result.details.length > limit ||
+    // A numbered read may see rows added or removed after the count. The
+    // editor's replacement set still requires a complete all-mode result.
+    (all && result.details.length !== page.total) ||
     result.exhausted !== (offset + result.details.length >= page.total)
   )
     throw new ApiError("invalid_response");
