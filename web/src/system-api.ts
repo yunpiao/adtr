@@ -229,7 +229,7 @@ const validSnapshot = (v: unknown): v is Snapshot =>
   (v.cpu.intervalStart === undefined || date(v.cpu.intervalStart)) &&
   (v.containerMemory === undefined ||
     (validContainerMemory(v.containerMemory) &&
-      Date.parse(v.containerMemory.observedAt) === Date.parse(v.observedAt))) &&
+      sameObservation(v.containerMemory.observedAt, v.observedAt))) &&
   measured(v.memory) &&
   ["totalBytes", "usedBytes", "availableBytes"].every((k) =>
     bytes((v.memory as unknown as Record<string, unknown>)[k]),
@@ -508,6 +508,18 @@ function diagnosticTime(value: unknown): value is string {
   return (
     Number.isFinite(parsed.getTime()) &&
     parsed.toISOString().slice(0, 19) === wall
+  );
+}
+// The sampler pins container memory to the same observation as its snapshot.
+// Date.parse compares milliseconds only; retain all 9 fractional digits.
+function sameObservation(a: string, b: string): boolean {
+  const fraction = (value: string) =>
+    (value.match(/\.(\d+)/u)?.[1] ?? "").padEnd(9, "0");
+  return (
+    diagnosticTime(a) &&
+    diagnosticTime(b) &&
+    Date.parse(a) === Date.parse(b) &&
+    fraction(a) === fraction(b)
   );
 }
 const nullableDiagnosticTime = (value: unknown) =>
