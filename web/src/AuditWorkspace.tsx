@@ -28,7 +28,7 @@ import {
 import { auditIntent } from "./audit-intent";
 import { AuditExportForm, AuditExportDetail } from "./AuditExports";
 import AuditHistory, { AuditHistorySummary } from "./AuditHistory";
-import { emptyHistoryQuery, validExportID } from "./audit-history";
+import { emptyHistoryQuery, validExportID, validUTC } from "./audit-history";
 export { discardAuditIntent } from "./audit-intent";
 
 type View =
@@ -348,7 +348,17 @@ function AuditList({
           const text = (key: string) => String(values.get(key) ?? "");
           const utc = (key: string) => {
             const value = text(key);
-            return value ? new Date(`${value}Z`).toISOString() : "";
+            if (!value) return "";
+            // Match the UTC datetime-local control, not Date.parse's rollover
+            // rules (which can turn an invalid boundary into a different day).
+            const match =
+              /^(\d{4}-\d\d-\d\dT\d\d:\d\d)(?::(\d\d(?:\.\d{1,3})?))?$/.exec(
+                value,
+              );
+            if (!match || match[0] !== value) throw new ApiError("invalid_input");
+            const boundary = `${match[1]}:${match[2] ?? "00"}Z`;
+            if (!validUTC(boundary)) throw new ApiError("invalid_input");
+            return new Date(boundary).toISOString();
           };
           let startTm: string, endTm: string;
           try {

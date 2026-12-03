@@ -392,3 +392,24 @@ it("returns from an out-of-range audit page without changing the applied query",
   expect(await screen.findByText(/没有符合筛选条件的审计记录/)).toBeVisible();
   expect(screen.queryByText(/当前页超出最新查询结果范围/)).toBeNull();
 });
+
+it("rejects an expanded-year boundary without changing the last applied query", async () => {
+  await mount();
+  const start = screen.getByLabelText("开始时间（UTC）");
+  fireEvent.change(start, { target: { value: "2024-02-29T10:03" } });
+  await act(async () => click("筛选审计"));
+  const applied = calls().at(-1)?.[0];
+  expect(new URL(String(applied), "http://synthetic").searchParams.get("startTm"))
+    .toBe("2024-02-29T10:03:00.000Z");
+
+  // HTML accepts an expanded year; invoking submit also isolates the form's
+  // validation from the datetime-local widget's own constraint validation.
+  const form = start.closest("form")!;
+  fireEvent.change(start, { target: { value: "10000-01-01T00:00" } });
+  expect(new FormData(form).get("startTm")).toBe("10000-01-01T00:00");
+  const before = calls().length;
+  fireEvent.submit(form);
+  expect(screen.getByRole("alert")).toHaveTextContent("请输入有效的 UTC 时间");
+  expect(calls()).toHaveLength(before);
+  expect(calls().at(-1)?.[0]).toBe(applied);
+});
