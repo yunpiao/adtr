@@ -175,6 +175,19 @@ function RolesList({
       true,
     );
   }, [queryText, revision]);
+  const changePage = (pageIdx: number) => setQuery({ ...query, pageIdx });
+  // Count and row reads can diverge. Offer recovery only for a genuinely
+  // empty page beyond a positive, internally consistent counted range.
+  const recoveryPage =
+    data &&
+    data.list.length === 0 &&
+    data.exhausted &&
+    data.page.pageSize > 0 &&
+    data.page.total > 0 &&
+    data.page.totalPage === Math.ceil(data.page.total / data.page.pageSize) &&
+    data.page.pageIdx > data.page.totalPage
+      ? data.page.totalPage
+      : null;
   return (
     <>
       <div className="actions compact">
@@ -321,12 +334,31 @@ function RolesList({
               </tbody>
             </table>
           </div>
-          {data.list.length === 0 && <p role="status">没有符合条件的角色。</p>}
+          {data.list.length === 0 &&
+            (recoveryPage !== null ? (
+              <>
+                <p role="status">当前页已超出本次角色计数的范围。</p>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={task.busy}
+                  onClick={() => changePage(recoveryPage)}
+                >
+                  返回最后一页角色
+                </button>
+              </>
+            ) : (
+              <p role="status">
+                {data.page.total > 0
+                  ? "当前页没有角色，请刷新列表重新核对。"
+                  : "没有符合条件的角色。"}
+              </p>
+            ))}
           <Pagination
             page={data.page}
             exhausted={data.exhausted}
             busy={task.busy}
-            change={(pageIdx) => setQuery({ ...query, pageIdx })}
+            change={changePage}
           />
         </>
       )}
