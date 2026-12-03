@@ -162,7 +162,8 @@ function RolesList({
       sort: -1,
     }),
     [data, setData] = useState<RoleList | null>(null),
-    [revision, setRevision] = useState(0);
+    [revision, setRevision] = useState(0),
+    [filterError, setFilterError] = useState("");
   const task = useAccessTask(context.sessionChanged),
     queryText = queryString(query);
   const keywordInput = useRef<HTMLInputElement>(null);
@@ -188,10 +189,18 @@ function RolesList({
         className="filters"
         onSubmit={(event) => {
           const values = readValues(event);
+          // Read the input before FormData's scalar conversion can replace
+          // an unpaired surrogate and submit a different search.
+          const search = keywordInput.current?.value ?? values.search ?? "";
+          if (Array.from(search).length > 50 || /[\p{Cc}\p{Cs}]/u.test(search)) {
+            setFilterError("角色关键词最多 50 个字符，不能包含控制字符或无效文本。");
+            return;
+          }
+          setFilterError("");
           setQuery({
             pageIdx: 1,
             pageSize: Number(values.pageSize),
-            search: values.search,
+            search,
             sort: Number(values.sort),
           });
         }}
@@ -200,9 +209,13 @@ function RolesList({
           <div>
             <Field
               label="搜索角色名称"
-              help="清空仅修改输入，筛选角色后更新结果。"
+              help="最多 50 个 Unicode 字符。清空仅修改输入，筛选角色后更新结果。"
             >
-              <input ref={keywordInput} name="search" maxLength={50} />
+              <input
+                ref={keywordInput}
+                name="search"
+                onChange={() => setFilterError("")}
+              />
             </Field>
             <button
               type="button"
@@ -210,6 +223,7 @@ function RolesList({
               onClick={() => {
                 if (keywordInput.current) {
                   keywordInput.current.value = "";
+                  setFilterError("");
                   keywordInput.current.focus();
                 }
               }}
@@ -230,13 +244,16 @@ function RolesList({
           <button
             type="reset"
             className="secondary"
-            onClick={() => setQuery({ pageIdx: 1, pageSize: 20, sort: -1 })}
+            onClick={() => {
+              setFilterError("");
+              setQuery({ pageIdx: 1, pageSize: 20, sort: -1 });
+            }}
           >
             清除角色筛选
           </button>
         </div>
       </form>
-      <ErrorNotice error={task.error} />
+      <ErrorNotice error={filterError || task.error} />
       {task.busy && <p role="status">正在读取角色…</p>}
       {data && (
         <>
