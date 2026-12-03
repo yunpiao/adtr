@@ -179,6 +179,17 @@ export function validTask(value: unknown): value is Task {
       typeof value.nextAttemptAt === "string")
   );
 }
+// Detail projects Go time.Time values. Date.parse alone normalizes
+// nonexistent dates and 24:00; keep the original RFC3339Nano text intact.
+function taskDetailTimestamp(value: string): boolean {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(value);
+  if (!match || match[0] !== value) return false;
+  const [, yearText, monthText, dayText] = match;
+  const year = Number(yearText), month = Number(monthText);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return Number(dayText) <= days[month - 1];
+}
 function assertTask(value: unknown): asserts value is Task {
   if (!validTask(value)) throw new ApiError("invalid_response");
 }
@@ -328,6 +339,10 @@ export const taskAPI = {
     assertTask(data.task);
     if (
       data.task.taskUUID !== id ||
+      !taskDetailTimestamp(data.task.createdAt) ||
+      !taskDetailTimestamp(data.task.updatedAt) ||
+      (data.task.terminalAt !== null && !taskDetailTimestamp(data.task.terminalAt)) ||
+      (data.task.nextAttemptAt !== undefined && !taskDetailTimestamp(data.task.nextAttemptAt)) ||
       (visibility === "active" && data.task.archived) ||
       (visibility === "archived" && !data.task.archived)
     )
