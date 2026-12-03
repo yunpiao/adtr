@@ -496,10 +496,27 @@ const validNodes = (v: unknown): v is { nodeList: SystemNode[] } =>
       n.scope === "kernel_visible" &&
       available(n.availability),
   );
+// Diagnostic evidence is a Go time.Time JSON timestamp, not a date-like
+// string. Validate wall-clock fields before JS can silently roll them over.
+function diagnosticTime(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const pattern =
+    /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/u;
+  if (pattern.exec(value)?.[0] !== value) return false;
+  const wall = value.slice(0, 19);
+  const parsed = new Date(`${wall}Z`);
+  return (
+    Number.isFinite(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 19) === wall
+  );
+}
+const nullableDiagnosticTime = (value: unknown) =>
+  value === null || diagnosticTime(value);
+
 const validHealth = (v: unknown): v is SystemHealth =>
   object(v) &&
   ["healthy", "degraded"].includes(v.result as string) &&
-  date(v.checkedAt) &&
+  diagnosticTime(v.checkedAt) &&
   Array.isArray(v.dependencies) &&
   v.dependencies.every(
     (d) =>
@@ -510,8 +527,8 @@ const validHealth = (v: unknown): v is SystemHealth =>
       ["healthy", "unhealthy", "unknown", "not_configured"].includes(
         d.status as string,
       ) &&
-      date(d.checkedAt) &&
-      nullableDate(d.observedAt),
+      diagnosticTime(d.checkedAt) &&
+      nullableDiagnosticTime(d.observedAt),
   ) &&
   v.dependencies.every((d) => d.id.trim() !== "") &&
   new Set(v.dependencies.map((d) => d.id)).size === v.dependencies.length &&
@@ -525,7 +542,7 @@ const validHealth = (v: unknown): v is SystemHealth =>
   object(v.worker) &&
   available(v.worker.availability) &&
   (v.worker.reason === undefined || typeof v.worker.reason === "string") &&
-  date(v.worker.checkedAt) &&
+  diagnosticTime(v.worker.checkedAt) &&
   integer(v.worker.staleAfterSeconds, 1) &&
   Array.isArray(v.worker.cycles) &&
   // WorkerActivityTx returns up to 32 workers, with one row per cycle.
@@ -540,8 +557,8 @@ const validHealth = (v: unknown): v is SystemHealth =>
       typeof c.evidence === "string" &&
       available(c.availability) &&
       (c.reason === undefined || typeof c.reason === "string") &&
-      nullableDate(c.lastActivityAt) &&
-      nullableDate(c.lastSuccessAt),
+      nullableDiagnosticTime(c.lastActivityAt) &&
+      nullableDiagnosticTime(c.lastSuccessAt),
   ) &&
   new Set(v.worker.cycles.map((c) => c.workerId)).size <= 32 &&
   new Set(v.worker.cycles.map((c) => JSON.stringify([c.workerId, c.cycle])))
