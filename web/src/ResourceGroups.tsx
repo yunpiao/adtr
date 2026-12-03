@@ -111,6 +111,8 @@ function GroupList({
 }) {
   const [data, setData] = useState<ResourceList | null>(null),
     [revision, setRevision] = useState(0);
+  const searchName = useRef<HTMLInputElement>(null);
+  const [searchError, setSearchError] = useState("");
   const task = useResourceTask(context.sessionChanged),
     queryText = queryString(query);
   useEffect(() => {
@@ -147,15 +149,24 @@ function GroupList({
       <form
         className="filters"
         onSubmit={(event) => {
-          const values = readValues(event);
-          if (Array.from(values.name).length > 50) {
-            task.setError("搜索名称最多 50 个字符。");
+          event.preventDefault();
+          // FormData replaces lone UTF-16 surrogates before validation.
+          const name = searchName.current?.value;
+          if (name === undefined) return;
+          if (Array.from(name).length > 50) {
+            setSearchError("搜索名称最多 50 个字符。");
             return;
           }
+          if (/[\p{Cc}\p{Cs}]/u.test(name)) {
+            setSearchError("搜索名称不能包含控制字符或无效的 Unicode 字符。");
+            return;
+          }
+          const values = readValues(event);
+          setSearchError("");
           setQuery({
             pageIdx: 1,
             pageSize: Number(values.pageSize),
-            name: values.name,
+            name,
             sort: values.sort === "true",
           });
         }}
@@ -165,7 +176,11 @@ function GroupList({
             label="搜索资源组名称"
             help="按字面内容匹配，不区分大小写；最多 50 个字符"
           >
-            <input name="name" defaultValue={String(query.name ?? "")} />
+            <input
+              ref={searchName}
+              name="name"
+              defaultValue={String(query.name ?? "")}
+            />
           </Field>
           <Field label="每页条数">
             <select name="pageSize" defaultValue={String(query.pageSize)}>
@@ -186,6 +201,7 @@ function GroupList({
         </div>
         <button>筛选资源组</button>
       </form>
+      <ErrorNotice error={searchError} />
       <ErrorNotice error={task.error} />
       {task.busy && <p role="status">正在读取资源组…</p>}
       {data && (
