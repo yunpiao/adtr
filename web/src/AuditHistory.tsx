@@ -124,7 +124,7 @@ export default function AuditHistory({
         <Field label="导出创建开始时间（UTC）">
           <input
             type="datetime-local"
-            step="1"
+            step="0.001"
             name="startTm"
             defaultValue={query.startTm.replace(/Z$/, "")}
           />
@@ -132,7 +132,7 @@ export default function AuditHistory({
         <Field label="导出创建结束时间（UTC，不包含）">
           <input
             type="datetime-local"
-            step="1"
+            step="0.001"
             name="endTm"
             defaultValue={query.endTm.replace(/Z$/, "")}
           />
