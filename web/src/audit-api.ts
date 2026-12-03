@@ -305,16 +305,26 @@ export const auditAPI = {
     signal: AbortSignal,
     userID: number,
   ) {
+    // Bind response checks to the filters that actually went over the wire.
+    const status = query.status;
+    const sent: ExportHistoryQuery = {
+      pageIdx: query.pageIdx,
+      pageSize: query.pageSize,
+      status: Array.isArray(status) ? status.slice() : status,
+      startTm: query.startTm,
+      endTm: query.endTm,
+      sortTm: query.sortTm,
+    };
     return parseHistory(
       await json(
         await exportResponse(
-          `/exports/history?${historyQuery(query)}`,
+          `/exports/history?${historyQuery(sent)}`,
           signal,
           userID,
         ),
         true,
       ),
-      query,
+      sent,
     );
   },
   async list(query: string, signal: AbortSignal): Promise<AuditList> {
