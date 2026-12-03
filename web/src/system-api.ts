@@ -528,10 +528,13 @@ const validHealth = (v: unknown): v is SystemHealth =>
   date(v.worker.checkedAt) &&
   integer(v.worker.staleAfterSeconds, 1) &&
   Array.isArray(v.worker.cycles) &&
+  // WorkerActivityTx returns up to 32 workers, with one row per cycle.
+  v.worker.cycles.length <= 32 * 3 &&
   v.worker.cycles.every(
     (c) =>
       object(c) &&
       typeof c.workerId === "string" &&
+      c.workerId.trim() !== "" &&
       ["queue", "recovery", "scheduler"].includes(c.cycle as string) &&
       ["success", "failure", "progress"].includes(c.status as string) &&
       typeof c.evidence === "string" &&
@@ -539,7 +542,10 @@ const validHealth = (v: unknown): v is SystemHealth =>
       (c.reason === undefined || typeof c.reason === "string") &&
       nullableDate(c.lastActivityAt) &&
       nullableDate(c.lastSuccessAt),
-  );
+  ) &&
+  new Set(v.worker.cycles.map((c) => c.workerId)).size <= 32 &&
+  new Set(v.worker.cycles.map((c) => JSON.stringify([c.workerId, c.cycle])))
+    .size === v.worker.cycles.length;
 
 async function transport(
   path: string,
