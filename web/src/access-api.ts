@@ -158,12 +158,24 @@ export async function accessRequest<T>(
     if (signal.aborted) throw error;
     throw new ApiError("network");
   }
-  const data = await response.json().catch(() => {
-    throw new ApiError("invalid_response", response.status);
+  // A GET denial can come from a proxy without the normal JSON envelope.
+  const readDenial =
+    body !== undefined
+      ? undefined
+      : response.status === 401
+        ? "unauthenticated"
+        : response.status === 403
+          ? "forbidden"
+          : undefined;
+  const data = await response.json().catch((error: unknown) => {
+    if (readDenial && signal.aborted) throw error;
+    throw new ApiError(readDenial ?? "invalid_response", response.status);
   });
   if (!response.ok)
     throw new ApiError(
-      typeof data?.error === "string" ? data.error : "internal",
+      typeof data?.error === "string" && (!readDenial || data.error.trim())
+        ? data.error
+        : (readDenial ?? "internal"),
       response.status,
     );
   return data as T;
