@@ -397,16 +397,16 @@ function AuditList({
             <input
               type="datetime-local"
               name="startTm"
-              step="1"
-              defaultValue={filter.startTm.slice(0, 19)}
+              step="0.001"
+              defaultValue={filter.startTm.replace(/(?:\.000)?Z$/, "")}
             />
           </Field>
           <Field label="结束时间（UTC）" help="不包含此时刻；留空表示不限终点">
             <input
               type="datetime-local"
               name="endTm"
-              step="1"
-              defaultValue={filter.endTm.slice(0, 19)}
+              step="0.001"
+              defaultValue={filter.endTm.replace(/(?:\.000)?Z$/, "")}
             />
           </Field>
           <div className="audit-keyword-field">

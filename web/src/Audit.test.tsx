@@ -1806,6 +1806,35 @@ describe("audit page ordinals and keyword draft controls", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("restores the applied UTC milliseconds on returning from history", async () => {
+    await start();
+    const startTm = "2026-10-06T01:02:03.001";
+    const endTm = "2026-10-06T01:02:03.009";
+    const params = () =>
+      new URLSearchParams(calls("").at(-1)?.[0].split("?")[1]);
+    fill("开始时间（UTC）", startTm);
+    fill("结束时间（UTC）", endTm);
+    click("筛选审计");
+    await waitFor(() => {
+      expect(params().get("startTm")).toBe(`${startTm}Z`);
+      expect(params().get("endTm")).toBe(`${endTm}Z`);
+    });
+    click("导出历史");
+    await screen.findByRole("table", { name: "导出历史记录" });
+    click("返回审计列表");
+    await screen.findByRole("table", { name: "操作审计记录" });
+    expect(screen.getByLabelText("开始时间（UTC）")).toHaveValue(startTm);
+    expect(screen.getByLabelText("结束时间（UTC）")).toHaveValue(endTm);
+
+    fill("审计关键词", "alice");
+    click("筛选审计");
+    await waitFor(() => {
+      expect(params().get("keyword")).toBe("alice");
+      expect(params().get("startTm")).toBe(`${startTm}Z`);
+      expect(params().get("endTm")).toBe(`${endTm}Z`);
+    });
+  });
+
   it("keeps the applied export filter after draft clearing and restores the applied keyword on list remount", async () => {
     await start();
     fill("审计关键词", "applied keyword");
