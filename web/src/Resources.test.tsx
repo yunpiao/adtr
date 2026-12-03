@@ -391,6 +391,47 @@ describe("server capabilities and session scope", () => {
     expect(list).toHaveTextContent("AD · domain-b");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+  it("clears an old domain check on scope refresh without rechecking the draft", async () => {
+    override = (url) =>
+      url === "/api/resources/check"
+        ? response({ results: [true], authorizationScopeOnly: true })
+        : undefined;
+    render(<ResourceScope context={context} />);
+    const input = screen.getByLabelText("待检查域 ID");
+    fill("待检查域 ID", "domain-a");
+    await click("检查数据授权");
+    await screen.findByRole("list", { name: "数据授权检查结果" });
+
+    await click("刷新当前数据权限");
+    expect(screen.queryByRole("list", { name: "数据授权检查结果" })).not.toBeInTheDocument();
+    expect(input).toHaveValue("domain-a");
+    expect(requests("/api/resources/grants")).toHaveLength(2);
+    expect(requests("/api/resources/check")).toHaveLength(1);
+  });
+  it("ignores a pending check reply after refreshing scope and allows a fresh check", async () => {
+    let complete!: (response: Response) => void;
+    override = (url) =>
+      url === "/api/resources/check" ? new Promise((resolve) => (complete = resolve)) : undefined;
+    render(<ResourceScope context={context} />);
+    fill("待检查域 ID", "domain-a");
+    await click("检查数据授权");
+    const signal = requests("/api/resources/check")[0][1].signal;
+    expect(signal?.aborted).toBe(false);
+
+    await click("刷新当前数据权限");
+    expect(signal?.aborted).toBe(true);
+    expect(requests("/api/resources/check")).toHaveLength(1);
+    await act(async () => complete(await response({ results: [true], authorizationScopeOnly: true })));
+    expect(screen.queryByRole("list", { name: "数据授权检查结果" })).not.toBeInTheDocument();
+
+    override = (url) =>
+      url === "/api/resources/check"
+        ? response({ results: [false], authorizationScopeOnly: true })
+        : undefined;
+    await click("检查数据授权");
+    expect(await screen.findByRole("list", { name: "数据授权检查结果" })).toHaveTextContent("不允许 · domain-a");
+    expect(requests("/api/resources/check")).toHaveLength(2);
+  });
   it("does not present malformed check responses as allowed", async () => {
     override = (url) =>
       url === "/api/resources/check"

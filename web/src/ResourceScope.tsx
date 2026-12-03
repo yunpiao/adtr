@@ -37,7 +37,12 @@ export default function ResourceScope({
         <>
           <button
             className="secondary"
-            onClick={() => setRevision((n) => n + 1)}
+            onClick={() => {
+              // A prior check is a snapshot, not evidence for the refreshed scope.
+              check.cancel();
+              setResults(null);
+              setRevision((n) => n + 1);
+            }}
           >
             刷新当前数据权限
           </button>
