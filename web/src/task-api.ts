@@ -179,9 +179,9 @@ export function validTask(value: unknown): value is Task {
       typeof value.nextAttemptAt === "string")
   );
 }
-// Detail projects Go time.Time values. Date.parse alone normalizes
+// Detail records and events project Go time.Time values. Date.parse alone normalizes
 // nonexistent dates and 24:00; keep the original RFC3339Nano text intact.
-function taskDetailTimestamp(value: string): boolean {
+function validTaskReadTimestamp(value: string): boolean {
   const match = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(value);
   if (!match || match[0] !== value) return false;
   const [, yearText, monthText, dayText] = match;
@@ -255,6 +255,7 @@ function validTaskTimeline(value: unknown): value is TaskEvent[] {
       !integer(event.id, lastID + 1) ||
       typeof event.action !== "string" ||
       typeof event.createdAt !== "string" ||
+      !validTaskReadTimestamp(event.createdAt) ||
       !taskStates.includes(event.state as TaskState) ||
       !integer(event.attempt, 0) ||
       !integer(event.resultVersion, 0)
@@ -339,10 +340,10 @@ export const taskAPI = {
     assertTask(data.task);
     if (
       data.task.taskUUID !== id ||
-      !taskDetailTimestamp(data.task.createdAt) ||
-      !taskDetailTimestamp(data.task.updatedAt) ||
-      (data.task.terminalAt !== null && !taskDetailTimestamp(data.task.terminalAt)) ||
-      (data.task.nextAttemptAt !== undefined && !taskDetailTimestamp(data.task.nextAttemptAt)) ||
+      !validTaskReadTimestamp(data.task.createdAt) ||
+      !validTaskReadTimestamp(data.task.updatedAt) ||
+      (data.task.terminalAt !== null && !validTaskReadTimestamp(data.task.terminalAt)) ||
+      (data.task.nextAttemptAt !== undefined && !validTaskReadTimestamp(data.task.nextAttemptAt)) ||
       (visibility === "active" && data.task.archived) ||
       (visibility === "archived" && !data.task.archived)
     )

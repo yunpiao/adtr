@@ -50,6 +50,25 @@ it("preserves ascending event IDs with gaps, independent of timestamp order", as
     expect.objectContaining({ method: "GET", signal }),
   );
 });
+it("retains nanosecond and offset event timestamps in event-ID order", async () => {
+  const value = input([
+    event(3, "2024-02-29T23:59:59.123456789Z"),
+    event(9, "2024-02-29T23:59:59.123456780+01:00"),
+  ]);
+  respond(value);
+  await expect(taskAPI.detail(task.taskUUID, new AbortController().signal)).resolves.toEqual(value);
+});
+it.each([
+  "1900-02-29T00:00:00Z",
+  "2024-04-31T00:00:00Z",
+  "2024-04-30T24:00:00Z",
+  "2024-04-30T23:59:59",
+])("rejects a whole timeline containing invalid event time %s", async (createdAt) => {
+  respond(input([event(2), event(3, createdAt)]));
+  await expect(taskAPI.detail(task.taskUUID, new AbortController().signal)).rejects.toMatchObject({
+    code: "invalid_response",
+  });
+});
 it("accepts an empty timeline and retains the archived request path", async () => {
   const value = { ...input([]), task: { ...task, archived: true } };
   const fetcher = respond(value);
