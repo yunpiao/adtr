@@ -121,6 +121,19 @@ function GroupList({
       true,
     );
   }, [queryText, revision]);
+  // A concurrent deletion can invalidate the current page, not the filters.
+  const recoveryPage =
+    data &&
+    data.metas.length === 0 &&
+    data.exhausted &&
+    data.page.pageSize > 0 &&
+    data.page.total > 0 &&
+    data.page.totalPage > 0 &&
+    data.page.totalPage === Math.ceil(data.page.total / data.page.pageSize) &&
+    data.page.pageIdx > data.page.totalPage
+      ? data.page.totalPage
+      : null;
+  const changePage = (pageIdx: number) => setQuery({ ...query, pageIdx });
   return (
     <>
       <div className="actions compact">
@@ -178,7 +191,25 @@ function GroupList({
       {data && (
         <>
           {data.metas.length === 0 ? (
-            <p role="status">没有匹配的资源组。</p>
+            recoveryPage === null ? (
+              <p role="status">
+                {data.page.total > 0
+                  ? "当前页没有可见的资源组。"
+                  : "没有匹配的资源组。"}
+              </p>
+            ) : (
+              <div>
+                <p role="status">当前页已超出资源组列表范围。</p>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={task.busy}
+                  onClick={() => changePage(recoveryPage)}
+                >
+                  返回最后一页资源组
+                </button>
+              </div>
+            )
           ) : (
             <div className="table-scroll">
               <table>
@@ -226,7 +257,7 @@ function GroupList({
             page={data.page}
             exhausted={data.exhausted}
             busy={task.busy}
-            change={(pageIdx) => setQuery({ ...query, pageIdx })}
+            change={changePage}
           />
         </>
       )}
