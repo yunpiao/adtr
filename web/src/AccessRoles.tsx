@@ -386,7 +386,7 @@ function RoleForm({
     [permissions, setPermissions] =
       useState<PermissionInput[]>(emptyPermissions),
     [exists, setExists] = useState("");
-  useEffect(() => {
+  const readDetail = () => {
     if (mode !== "detail") return;
     void task.run(
       (signal) => readRoleDetail(role!.id, signal),
@@ -395,6 +395,9 @@ function RoleForm({
         setPermissions(permissionInputs(value.permissions));
       },
     );
+  };
+  useEffect(() => {
+    readDetail();
   }, []);
   const editable =
     mode === "create" ||
@@ -405,6 +408,11 @@ function RoleForm({
       <>
         <ErrorNotice error={task.error} />
         {task.busy && <p role="status">正在读取角色详情…</p>}
+        {!task.busy && task.error && (
+          <button type="button" className="secondary" onClick={readDetail}>
+            重试读取此角色详情
+          </button>
+        )}
         <button className="secondary" onClick={() => done()}>
           返回角色列表
         </button>

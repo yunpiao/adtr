@@ -833,6 +833,25 @@ describe("roles and explicit function permissions", () => {
     });
     expect(calls("/roles/detail")[0][0]).toContain("roleID=role-custom");
   });
+  it("retries only the opened role after a malformed detail read", async () => {
+    override = (url) =>
+      url.startsWith("/api/access/roles/detail?")
+        ? response({ role: { ...roles[1], id: "viewer" }, permissions: [] })
+        : undefined;
+    render(<AccessRoles context={context} />);
+    await screen.findByRole("table");
+    await click("详情 Custom");
+    await screen.findByRole("alert");
+    expect(screen.queryByRole("button", { name: "保存角色" })).toBeNull();
+    override = () => undefined;
+    await click("重试读取此角色详情");
+    await screen.findByRole("heading", { name: "角色详情：Custom" });
+    expect(calls("/roles/detail").map(([url, init]) => [url, init?.method])).toEqual([
+      ["/api/access/roles/detail?roleID=role-custom", "GET"],
+      ["/api/access/roles/detail?roleID=role-custom", "GET"],
+    ]);
+    expect(calls("/roles/save")).toHaveLength(0);
+  });
   it("deletes only a selected allowed role with proof and keeps builtins disabled", async () => {
     render(<AccessRoles context={context} />);
     await screen.findByRole("table");
