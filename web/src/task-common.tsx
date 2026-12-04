@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError, type Profile } from "./api";
 import { taskError, type TaskOperation } from "./task-api";
 export interface TaskContext {
@@ -43,12 +43,19 @@ export function useTaskRead<T>(
     busy: boolean;
   }>({ key, data: null, error: "", busy: true });
   const [revision, setRevision] = useState(0);
-  const callbacks = useRef({ load, sessionChanged, poll, formatError });
-  callbacks.current = { load, sessionChanged, poll, formatError };
+  const callbacks = useRef({ key, revision, load, sessionChanged, poll, formatError });
+  // Only committed queries may supply handlers to delayed reads.
+  useLayoutEffect(() => {
+    callbacks.current = { key, revision, load, sessionChanged, poll, formatError };
+  });
   useEffect(() => {
     let alive = true,
       timer: ReturnType<typeof setTimeout>;
     const controller = new AbortController();
+    const isCurrentRead = () =>
+      alive &&
+      callbacks.current.key === key &&
+      callbacks.current.revision === revision;
     setResult((previous) => ({
       key,
       data: previous.key === key ? previous.data : null,
@@ -56,13 +63,14 @@ export function useTaskRead<T>(
       busy: true,
     }));
     async function read() {
+      if (!isCurrentRead()) return;
       try {
         const value = await callbacks.current.load(controller.signal);
-        if (!alive) return;
+        if (!isCurrentRead()) return;
         setResult({ key, data: value, error: "", busy: false });
         if (callbacks.current.poll(value)) timer = setTimeout(read, 1000);
       } catch (error) {
-        if (!alive) return;
+        if (!isCurrentRead()) return;
         const changed = sessionError(error);
         const message = changed ? "" : callbacks.current.formatError(error);
         setResult((previous) => ({

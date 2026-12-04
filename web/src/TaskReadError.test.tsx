@@ -62,3 +62,33 @@ it("does not expose a different task read key's rows in the first layout commit"
     key: "page-2", data: "page-2", busy: false,
   });
 });
+
+it("does not issue an old poll using a newly committed task query", async () => {
+  vi.useFakeTimers();
+  const sent: string[] = [];
+  function Probe({ requestKey }: { requestKey: string }) {
+    useTaskRead(
+      requestKey,
+      async () => {
+        sent.push(requestKey);
+        return requestKey;
+      },
+      () => {},
+      () => requestKey === "old",
+    );
+    useLayoutEffect(() => {
+      if (requestKey === "new") vi.advanceTimersByTime(1000);
+    }, [requestKey]);
+    return null;
+  }
+  const view = render(<Probe requestKey="old" />);
+  try {
+    await act(async () => {});
+    expect(sent).toEqual(["old"]);
+    await act(async () => view.rerender(<Probe requestKey="new" />));
+    expect(sent).toEqual(["old", "new"]);
+  } finally {
+    view.unmount();
+    vi.useRealTimers();
+  }
+});
