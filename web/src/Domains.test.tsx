@@ -1015,15 +1015,16 @@ describe("domain multi-status filtering", () => {
       const params = new URL(url, "http://localhost").searchParams;
       const pageIdx = Number(params.get("pageIdx"));
       const pageSize = Number(params.get("pageSize"));
+      const payload = list();
       return response({
-        ...list(),
+        ...payload,
         page: {
           pageIdx,
           pageSize,
           total: 31,
           totalPage: Math.ceil(31 / pageSize),
         },
-        exhausted: pageIdx * pageSize >= 31,
+        exhausted: (pageIdx - 1) * pageSize + payload.List.length >= 31,
       });
     };
     await start();

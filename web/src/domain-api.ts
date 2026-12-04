@@ -364,6 +364,7 @@ export const domainAPI = {
       !object(d.page) ||
       !Array.isArray(d.List) ||
       !d.List.every(validConnection) ||
+      new Set(d.List.map((row) => row.domainId)).size !== d.List.length ||
       typeof d.exhausted !== "boolean" ||
       !integer(d.page.pageIdx, 1, 1000000) ||
       !(d.page.pageSize === -1 || integer(d.page.pageSize, 1, 100)) ||
@@ -392,6 +393,17 @@ export const domainAPI = {
         !d.exhausted)
     )
       return invalid();
+    // Count and rows use separate statements. The number of rows may drift
+    // from the earlier count, but LIMIT and the server's metadata still bind.
+    if (d.page.pageSize !== -1) {
+      const offset = (d.page.pageIdx - 1) * d.page.pageSize;
+      if (
+        d.List.length > d.page.pageSize ||
+        d.page.totalPage !== Math.ceil(d.page.total / d.page.pageSize) ||
+        d.exhausted !== (offset + d.List.length >= d.page.total)
+      )
+        return invalid();
+    }
     return d as unknown as DomainList;
   },
   async detail(id: string, signal: AbortSignal): Promise<Connection> {
