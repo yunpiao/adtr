@@ -432,6 +432,12 @@ function DomainList({
     (target ?? root.current?.querySelector<HTMLHeadingElement>("h3"))?.focus();
     restoreFocus.current = "";
   }, [sessionChecking, read.busy, read.data]);
+  const emptyPage = read.data?.List.length === 0;
+  const returnToFirst = emptyPage && (read.data?.page.pageIdx ?? 1) > 1;
+  const emptyMessage =
+    returnToFirst || (emptyPage && (read.data?.page.total ?? 0) > 0)
+      ? "本页未返回域连接，可刷新当前页或查看其他页。"
+      : "当前筛选下没有获授权的域连接。新登记需要显式资源组分配。";
   return (
     <section className="domain-list-panel" ref={root} aria-label="域接入队列">
       <div className="domain-list-heading">
@@ -583,10 +589,24 @@ function DomainList({
             </span>
             <span>按已保存配置与最近诊断展示</span>
           </div>
-          {read.data.List.length === 0 ? (
-            <p role="status">
-              当前筛选下没有获授权的域连接。新登记需要显式资源组分配。
-            </p>
+          {emptyPage ? (
+            <div>
+              <p role="status">{emptyMessage}</p>
+              {returnToFirst && (
+                <button
+                  className="secondary"
+                  type="button"
+                  onClick={() => {
+                    root.current
+                      ?.querySelector<HTMLHeadingElement>("h3")
+                      ?.focus();
+                    setPage(1);
+                  }}
+                >
+                  返回域连接第一页
+                </button>
+              )}
+            </div>
           ) : (
             <div className="table-scroll domain-table-scroll">
               <table>

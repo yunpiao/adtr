@@ -266,6 +266,52 @@ describe("actual domain pagination recovers instead of accepting a wrong page", 
   }
   const click = (name: string) =>
     fireEvent.click(screen.getByRole("button", { name }));
+  it("returns from an empty later page without changing applied filters or drafts", async () => {
+    reply = async (url) => {
+      const query = new URL(url, "http://synthetic.invalid").searchParams;
+      return response(
+        query.get("pageIdx") === "2"
+          ? page(2, 20, 1)
+          : page(1, 20, 21),
+      );
+    };
+    await mount();
+    const keyword = screen.getByLabelText("域或域控关键词");
+    fireEvent.change(keyword, { target: { value: "applied" } });
+    click("查询域连接");
+    await screen.findByRole("table", { name: "获授权的域连接" });
+    fireEvent.change(keyword, { target: { value: "draft" } });
+    click("下一页");
+    await screen.findByText(/本页未返回域连接/);
+    const requested = lists().length;
+    expect(screen.queryByText(/当前筛选下没有获授权/)).toBeNull();
+    expect(screen.getByRole("button", { name: "上一页" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "下一页" })).toBeDisabled();
+    await settle();
+    expect(lists()).toHaveLength(requested);
+    click("返回域连接第一页");
+    await screen.findByRole("table", { name: "获授权的域连接" });
+    expect(screen.getByRole("heading", { name: "接入与诊断队列" })).toHaveFocus();
+    expect(keyword).toHaveValue("draft");
+    expect(lists()).toHaveLength(requested + 1);
+    const query = new URL(String(lists().at(-1)![0]), "http://synthetic.invalid")
+      .searchParams;
+    expect(query.get("pageIdx")).toBe("1");
+    expect(query.get("filterKeyword")).toBe("applied");
+    expect(query.get("pageSize")).toBe("20");
+  });
+
+  it("describes an empty first page with a positive count without hiding Next", async () => {
+    reply = async () => response({ ...page(1, 20, 21), List: [] });
+    render(<DomainsWorkspace profile={profile} sessionChanged={vi.fn()} />);
+    await screen.findByText(/本页未返回域连接/);
+    expect(screen.queryByText(/当前筛选下没有获授权/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "返回域连接第一页" })).toBeNull();
+    expect(screen.getByRole("button", { name: "下一页" })).toBeEnabled();
+    await settle();
+    expect(lists()).toHaveLength(1);
+  });
+
   it("wrong page is hidden; explicit refresh retrieves the requested page, then previous works", async () => {
     reply = async () => response(page(1, 20, 21, "first"));
     await mount();
