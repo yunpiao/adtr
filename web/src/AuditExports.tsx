@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ApiError } from "./api";
 import {
   ErrorNotice,
@@ -248,8 +248,18 @@ export function AuditExportDetail({
     context.sessionChanged,
     (value) => !terminal(value.task.state),
   );
-  const download = useAuditMutation(context.sessionChanged),
-    [downloaded, setDownloaded] = useState(false),
+  const fileViewMounted = useRef(false);
+  // Stop file handoff at unmount commit, before passive cleanup aborts the read.
+  useLayoutEffect(() => {
+    fileViewMounted.current = true;
+    return () => {
+      fileViewMounted.current = false;
+    };
+  }, []);
+  const download = useAuditMutation(() => {
+    if (fileViewMounted.current) context.sessionChanged();
+  });
+  const [downloaded, setDownloaded] = useState(false),
     [stale, setStale] = useState(false);
   const task = read.data?.task;
   return (
@@ -347,6 +357,7 @@ export function AuditExportDetail({
                     (signal) =>
                       auditAPI.download(id, signal, context.profile.ID),
                     (blob) => {
+                      if (!fileViewMounted.current) return;
                       const url = URL.createObjectURL(blob),
                         anchor = document.createElement("a");
                       anchor.href = url;
@@ -359,6 +370,7 @@ export function AuditExportDetail({
                       setDownloaded(true);
                     },
                     (error) => {
+                      if (!fileViewMounted.current) return;
                       if (
                         error instanceof ApiError &&
                         error.code === "export_snapshot_changed"

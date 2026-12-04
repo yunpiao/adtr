@@ -147,3 +147,38 @@ describe("audit export download feedback", () => {
     },
   );
 });
+
+it("ignores a late session error from the file request after leaving detail", async () => {
+  let finish!: (response: Response) => void;
+  const held = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const sessionChanged = vi.fn();
+  const fetcher = vi.fn<typeof fetch>((url) => {
+    if (url === downloadPath) return held;
+    if (url === detailPath)
+      return Promise.resolve(Response.json(detail, { headers: identity }));
+    throw new Error("Unexpected test request");
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const view = render(
+    <AuditExportDetail
+      context={{ ...context, sessionChanged }}
+      id={taskUUID}
+      done={vi.fn()}
+      history={vi.fn()}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "下载 XLSX" }));
+  const request = fetcher.mock.calls.find(([url]) => url === downloadPath);
+  expect(request?.[1]?.signal?.aborted).toBe(false);
+  view.unmount();
+  expect(request?.[1]?.signal?.aborted).toBe(true);
+  await act(async () =>
+    finish(Response.json({ error: "unauthenticated" }, { status: 401 })),
+  );
+  expect(sessionChanged).not.toHaveBeenCalled();
+  expect(fetcher.mock.calls.filter(([url]) => url === detailPath)).toHaveLength(
+    1,
+  );
+});
