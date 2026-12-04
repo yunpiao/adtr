@@ -85,10 +85,23 @@ const canonicalDNS = (value: unknown): value is string =>
   typeof value === "string" &&
   validDNS(value) &&
   value === value.toLowerCase().replace(/\.$/u, "");
-const utc = (value: unknown): value is string =>
-  typeof value === "string" &&
-  /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/u.test(value) &&
-  Number.isFinite(Date.parse(value));
+// Go projects these fields in UTC. Validate the calendar and compare the
+// full fractional seconds without rewriting the returned timestamps.
+function utcOrder(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const pattern =
+    /^(\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d)(?:\.(\d{1,9}))?Z$/u;
+  const match = pattern.exec(value);
+  if (!match || match[0] !== value) return null;
+  const wall = match[1];
+  const second = new Date(`${wall}Z`);
+  if (
+    !Number.isFinite(second.getTime()) ||
+    second.toISOString().slice(0, 19) !== wall
+  )
+    return null;
+  return wall + (match[2] ?? "").padEnd(9, "0");
+}
 export const validAccountID = (value: unknown): value is string =>
   typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/u.test(value);
 export const validAccountLabel = (value: unknown): value is string =>
@@ -100,8 +113,10 @@ export const validAccountLabel = (value: unknown): value is string =>
 export function validOperationAccount(
   value: unknown,
 ): value is OperationAccount {
+  if (!object(value)) return false;
+  const created = utcOrder(value.createdAt),
+    updated = utcOrder(value.updatedAt);
   return (
-    object(value) &&
     exact(value, [
       "accountId",
       "domainId",
@@ -123,9 +138,9 @@ export function validOperationAccount(
     validRevision(value.credentialRevision) &&
     BigInt(value.credentialRevision) <= BigInt(value.revision) &&
     value.credentialConfigured === true &&
-    utc(value.createdAt) &&
-    utc(value.updatedAt) &&
-    Date.parse(value.updatedAt) >= Date.parse(value.createdAt) &&
+    created !== null &&
+    updated !== null &&
+    updated >= created &&
     value.storageState === "saved" &&
     value.verificationState === "unverified"
   );
