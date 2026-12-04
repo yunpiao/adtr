@@ -228,12 +228,27 @@ export async function taskTransport(
     if (signal.aborted) throw error;
     throw new ApiError("network");
   }
-  const data: unknown = await response.json().catch(() => {
-    throw new ApiError("invalid_response", response.status);
+  // A proxy can deny reads without returning the API's JSON envelope.
+  // Only GETs get this fallback; ambiguous write responses stay unchanged.
+  const denial =
+    body !== undefined
+      ? undefined
+      : response.status === 401
+        ? "unauthenticated"
+        : response.status === 403
+          ? "forbidden"
+          : response.status === 404
+            ? "not_found"
+            : undefined;
+  const data: unknown = await response.json().catch((error: unknown) => {
+    if (denial && signal.aborted) throw error;
+    throw new ApiError(denial ?? "invalid_response", response.status);
   });
   if (!response.ok)
     throw new ApiError(
-      object(data) && typeof data.error === "string" ? data.error : "internal",
+      object(data) && typeof data.error === "string" && (!denial || data.error.trim())
+        ? data.error
+        : (denial ?? "internal"),
       response.status,
     );
   return data;
