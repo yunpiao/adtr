@@ -365,6 +365,30 @@ describe("real reader and workspace recovery", () => {
     });
     expect(commits.at(-1)).toEqual({ key: "new", data: "new", busy: false });
   });
+  it("does not send a previous generation's poll for the newly committed query", async () => {
+    vi.useFakeTimers();
+    const sent: string[] = [];
+    function Probe({ requestKey }: { requestKey: string }) {
+      useAuditRead(
+        requestKey,
+        async () => {
+          sent.push(requestKey);
+          return requestKey;
+        },
+        () => {},
+        () => requestKey === "old",
+      );
+      useLayoutEffect(() => {
+        if (requestKey === "new") vi.advanceTimersByTime(1000);
+      }, [requestKey]);
+      return null;
+    }
+    const view = render(<Probe requestKey="old" />);
+    await act(async () => {});
+    expect(sent).toEqual(["old"]);
+    await act(async () => view.rerender(<Probe requestKey="new" />));
+    expect(sent).toEqual(["old", "new"]);
+  });
   it("ignores a late unauthorized response from a replaced read generation", async () => {
     let finish!: (r: Response) => void;
     const changed = vi.fn();

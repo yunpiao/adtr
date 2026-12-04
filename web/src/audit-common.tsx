@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError, type Profile } from "./api";
 import { auditError, type AuditOperation } from "./audit-api";
 export interface AuditContext {
@@ -35,12 +35,20 @@ export function useAuditRead<T>(
     busy: boolean;
   }>({ key, data: null, error: "", busy: true });
   const [revision, setRevision] = useState(0);
-  const callbacks = useRef({ load, sessionChanged, poll });
-  callbacks.current = { load, sessionChanged, poll };
+  const callbacks = useRef({ key, revision, load, sessionChanged, poll });
+  // An uncommitted render must not redirect a scheduled read. Publish the
+  // handlers at commit, before the previous passive read is torn down.
+  useLayoutEffect(() => {
+    callbacks.current = { key, revision, load, sessionChanged, poll };
+  });
   useEffect(() => {
     let alive = true,
       timer: ReturnType<typeof setTimeout>;
     const controller = new AbortController();
+    const isCurrentRead = () =>
+      alive &&
+      callbacks.current.key === key &&
+      callbacks.current.revision === revision;
     setResult((previous) => ({
       key,
       data: previous.key === key ? previous.data : null,
@@ -48,13 +56,14 @@ export function useAuditRead<T>(
       busy: true,
     }));
     async function read() {
+      if (!isCurrentRead()) return;
       try {
         const value = await callbacks.current.load(controller.signal);
-        if (!alive) return;
+        if (!isCurrentRead()) return;
         setResult({ key, data: value, error: "", busy: false });
         if (callbacks.current.poll(value)) timer = setTimeout(read, 1000);
       } catch (error) {
-        if (!alive) return;
+        if (!isCurrentRead()) return;
         const changed = sessionError(error);
         const message = changed ? "" : auditReadError(error);
         setResult((previous) => ({
