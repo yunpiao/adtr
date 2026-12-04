@@ -100,7 +100,7 @@ const metadata = (enabled = true): Permission[] =>
     icon: mark,
   }));
 const list = (users = [user]) => ({
-  page: { pageIdx: 1, pageSize: 20, total: users.length, totalPage: 1 },
+  page: { pageIdx: 1, pageSize: 20, total: users.length, totalPage: Math.ceil(users.length / 20) },
   List: users,
   exhausted: true,
 });
@@ -439,15 +439,18 @@ describe("users and assignment workflows", () => {
         return new Promise((resolve) => {
           resolveOld = resolve;
         });
+      const pageIdx = Number(
+        new URL(url, "https://test.invalid").searchParams.get("pageIdx") ?? 1,
+      );
       return response({
         ...list(),
         page: {
-          pageIdx: Number(new URL(url, "https://test.invalid").searchParams.get("pageIdx") ?? 1),
+          pageIdx,
           pageSize: 20,
           total: 21,
           totalPage: 2,
         },
-        exhausted: false,
+        exhausted: (pageIdx - 1) * 20 + list().List.length >= 21,
       });
     };
     render(<AccessUsers context={context} roles={roles} />);

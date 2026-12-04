@@ -208,11 +208,13 @@ function accessPageMatches(
     page.pageSize === pageSize &&
     Number.isSafeInteger(page.total) &&
     page.total >= 0 &&
-    Number.isSafeInteger(page.totalPage) &&
-    page.totalPage >= 0 &&
-    typeof result?.exhausted === "boolean" &&
+    (pageSize !== -1 || page.total <= limit) &&
+    page.totalPage === Math.ceil(page.total / limit) &&
     Array.isArray(rows) &&
-    rows.length <= limit
+    rows.length <= limit &&
+    // COUNT and the page query can see different rows. Match the server's
+    // offset-based exhausted calculation without equating total to row count.
+    result?.exhausted === ((pageIdx - 1) * limit + rows.length >= page.total)
   );
 }
 

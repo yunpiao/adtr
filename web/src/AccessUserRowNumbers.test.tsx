@@ -36,15 +36,16 @@ function result(
   pageSize = 20,
   total = users.length,
 ): UserList {
+  const limit = pageSize === -1 ? 1000 : pageSize;
   return {
     List: users,
     page: {
       pageIdx,
       pageSize,
       total,
-      totalPage: pageSize === -1 ? 1 : Math.ceil(total / pageSize),
+      totalPage: Math.ceil(total / limit),
     },
-    exhausted: pageSize === -1 || pageIdx * pageSize >= total,
+    exhausted: (pageIdx - 1) * limit + users.length >= total,
   };
 }
 const response = (value: unknown, status = 200) =>

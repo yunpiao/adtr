@@ -44,9 +44,9 @@ const result = (
     pageIdx,
     pageSize: 20,
     total,
-    totalPage: Math.max(1, Math.ceil(total / 20)),
+    totalPage: Math.ceil(total / 20),
   },
-  exhausted: pageIdx * 20 >= total,
+  exhausted: (pageIdx - 1) * 20 + users.length >= total,
 });
 const response = (value: unknown, status = 200) =>
   Promise.resolve({

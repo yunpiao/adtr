@@ -79,7 +79,7 @@ function result(
   return {
     ...(kind === "users" ? { List: [alice] } : { list: [viewer] }),
     page: { pageIdx, pageSize, total: 41, totalPage: Math.ceil(41 / pageSize) },
-    exhausted: pageIdx * pageSize >= 41,
+    exhausted: (pageIdx - 1) * pageSize + 1 >= 41,
   };
 }
 beforeEach(() => {
