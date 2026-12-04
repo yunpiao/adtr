@@ -512,7 +512,7 @@ function diagnosticTime(value: unknown): value is string {
 }
 // The sampler pins container memory to the same observation as its snapshot.
 // Date.parse compares milliseconds only; retain all 9 fractional digits.
-function sameObservation(a: string, b: string): boolean {
+function sameObservation(a: unknown, b: unknown): boolean {
   const fraction = (value: string) =>
     (value.match(/\.(\d+)/u)?.[1] ?? "").padEnd(9, "0");
   return (
@@ -539,7 +539,9 @@ const validHealth = (v: unknown): v is SystemHealth =>
       ["healthy", "unhealthy", "unknown", "not_configured"].includes(
         d.status as string,
       ) &&
-      diagnosticTime(d.checkedAt) &&
+      // All dependency rows share the exact check instant of this report.
+      // Worker activity and prior observation times have independent clocks.
+      sameObservation(d.checkedAt, v.checkedAt) &&
       nullableDiagnosticTime(d.observedAt),
   ) &&
   v.dependencies.every((d) => d.id.trim() !== "") &&

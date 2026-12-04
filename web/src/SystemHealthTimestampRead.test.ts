@@ -4,7 +4,7 @@ import { systemAPI } from "./system-api";
 const at = "2024-02-29T04:35:00.123456789+09:00";
 const health = () => ({
   result: "healthy",
-  checkedAt: "2024-02-28T19:35:00.999999999Z",
+  checkedAt: "2024-02-28T19:35:00.123456789Z",
   dependencies: [{
     id: "postgresql",
     name: "PostgreSQL",
@@ -18,7 +18,7 @@ const health = () => ({
   }],
   worker: {
     availability: "available",
-    checkedAt: at,
+    checkedAt: "2024-02-29T04:35:01.000+09:00",
     staleAfterSeconds: 90,
     cycles: [{
       workerId: "worker-a",
@@ -67,4 +67,24 @@ for (const [name, alter] of malformed) {
 it("keeps the HTTP denial even when the response body is not JSON", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response("denied", { status: 403 })));
   await expect(systemAPI.health(new AbortController().signal)).rejects.toMatchObject({ code: "forbidden", status: 403 });
+});
+
+it.each([
+  "2024-02-28T19:35:00.123456788Z",
+  "2024-02-28T19:35:01.123456789Z",
+])("rejects a dependency checkedAt outside the report instant: %s", async (checkedAt) => {
+  const v = health(), signal = new AbortController().signal;
+  v.dependencies[0].checkedAt = checkedAt;
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json(v)));
+  await expect(systemAPI.health(signal)).rejects.toMatchObject({ code: "invalid_response" });
+  await expect(systemAPI.services("port", signal)).rejects.toMatchObject({ code: "invalid_response" });
+});
+
+it("keeps historical observation times distinct from the report clock", async () => {
+  const v = health(), signal = new AbortController().signal;
+  v.checkedAt = "2024-02-28T19:35:00.123Z";
+  v.dependencies[0].checkedAt = "2024-02-29T04:35:00.123000000+09:00";
+  v.dependencies[0].observedAt = "2024-02-28T19:34:58.000000123Z";
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json(v)));
+  await expect(systemAPI.health(signal)).resolves.toEqual(v);
 });
