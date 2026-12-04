@@ -60,8 +60,19 @@ export default function AssetDetailDrawer({
           ),
         ].filter((node) => {
           if (node.closest("[hidden], [inert]")) return false;
-          const closed = node.closest("details:not([open])");
-          return !closed || node === closed.querySelector("summary");
+          if (node.matches(':disabled, input[type="hidden"]')) return false;
+          const tabIndex = node.getAttribute("tabindex");
+          if (tabIndex !== null && node.tabIndex < 0) return false;
+          // A nested summary can still be hidden by an outer closed disclosure.
+          for (
+            let closed = node.closest("details:not([open])");
+            closed;
+            closed = closed.parentElement?.closest("details:not([open])") ?? null
+          ) {
+            if (!closed.querySelector(":scope > summary")?.contains(node))
+              return false;
+          }
+          return true;
         });
         const first = controls[0],
           last = controls[controls.length - 1];

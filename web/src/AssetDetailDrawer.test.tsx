@@ -47,6 +47,17 @@ function Harness({ stop = vi.fn() }: { stop?: () => void }) {
                 <button>Hidden source control</button>
               </details>
               <button>Last control</button>
+              <details data-testid="outer-disclosure">
+                <summary>Advanced</summary>
+                <details>
+                  <summary>Nested summary</summary>
+                </details>
+              </details>
+              <button tabIndex={-1}>Programmatic focus only</button>
+              <input type="hidden" />
+              <fieldset disabled>
+                <button>Disabled through fieldset</button>
+              </fieldset>
             </section>
           </AssetDetailDrawer>
         )}
@@ -78,13 +89,29 @@ describe("SOC asset drawer", () => {
     render(<Harness />);
     open();
     const first = screen.getByText("Close user"),
-      last = screen.getByText("Last control");
+      last = screen.getByText("Advanced");
     last.focus();
     fireEvent.keyDown(last, { key: "Tab" });
     expect(first).toHaveFocus();
     first.focus();
     fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
     expect(last).toHaveFocus();
+  });
+  it("uses the nested summary as the last Tab stop only when its outer disclosure opens", () => {
+    render(<Harness />);
+    open();
+    const close = screen.getByText("Close user"),
+      outer = screen.getByTestId("outer-disclosure") as HTMLDetailsElement,
+      nested = screen.getByText("Nested summary");
+    close.focus();
+    fireEvent.keyDown(close, { key: "Tab", shiftKey: true });
+    expect(screen.getByText("Advanced")).toHaveFocus();
+    outer.open = true;
+    close.focus();
+    fireEvent.keyDown(close, { key: "Tab", shiftKey: true });
+    expect(nested).toHaveFocus();
+    fireEvent.keyDown(nested, { key: "Tab" });
+    expect(close).toHaveFocus();
   });
   it("Escape cancels the owned detail before restoring its row focus", () => {
     const stop = vi.fn(() =>
