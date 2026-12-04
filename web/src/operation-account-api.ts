@@ -249,12 +249,29 @@ async function transport(
     response.headers.get("X-ADTR-User-ID") !== String(actor)
   )
     throw new ApiError("domain_source_identity_changed", 401);
-  const data: unknown = await response.json().catch(() => {
-    throw new ApiError("invalid_response", response.status);
+  // A proxy-generated denial may not have the API's JSON error envelope.
+  // Keep ordinary GET handling distinct from ambiguous POST outcomes.
+  const deniedRead =
+    body !== undefined
+      ? undefined
+      : response.status === 401
+        ? "unauthenticated"
+        : response.status === 403
+          ? "forbidden"
+          : response.status === 404
+            ? "not_found"
+            : undefined;
+  const data: unknown = await response.json().catch((error: unknown) => {
+    if (deniedRead && signal.aborted) throw error;
+    throw new ApiError(deniedRead ?? "invalid_response", response.status);
   });
   if (!response.ok)
     throw new ApiError(
-      object(data) && typeof data.error === "string" ? data.error : "internal",
+      object(data) &&
+      typeof data.error === "string" &&
+      (!deniedRead || data.error.trim() !== "")
+        ? data.error
+        : deniedRead ?? "internal",
       response.status,
     );
   return data;
