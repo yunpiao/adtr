@@ -681,6 +681,28 @@ describe("tenant configuration and navigation", () => {
       screen.queryByRole("list", { name: "数据授权检查结果" }),
     ).not.toBeInTheDocument();
   });
+  it("moves focus for tenant edit and cancel without stealing it on refresh", async () => {
+    render(<ResourceTenant context={context} />);
+    const heading = screen.getByRole("heading", { name: "租户配置" });
+    const refresh = screen.getByRole("button", { name: "刷新租户配置" });
+    await screen.findByRole("button", { name: "编辑租户配置" });
+    expect(heading).not.toHaveFocus();
+    await click("刷新租户配置");
+    await screen.findByRole("button", { name: "编辑租户配置" });
+    expect(refresh).toHaveFocus();
+    await click("编辑租户配置");
+    expect(
+      screen.getByRole("textbox", { name: "活动域数量上限" }),
+    ).toHaveFocus();
+    fill("租户名称", "unsaved");
+    await click("取消");
+    expect(heading).toHaveFocus();
+    await click("编辑租户配置");
+    expect(screen.getByRole("textbox", { name: "租户名称" })).not.toHaveValue(
+      "unsaved",
+    );
+    expect(requests("/api/resources/tenant/save")).toHaveLength(0);
+  });
   it("cancels tenant writes without a late response resurrecting the flow", async () => {
     let resolve!: (value: Response) => void;
     override = (url) =>

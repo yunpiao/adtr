@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ErrorNotice,
   Field,
@@ -24,6 +24,9 @@ export default function ResourceTenant({
     [revision, setRevision] = useState(0),
     [editing, setEditing] = useState(false),
     [notice, setNotice] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const firstField = useRef<HTMLInputElement>(null);
+  const focusOnTransition = useRef<"heading" | "field" | null>(null);
   const task = useResourceTask(context.sessionChanged);
   const done = (
     message = "已取消编辑并重新读取租户配置。取消不能撤销已提交的修改。",
@@ -34,6 +37,12 @@ export default function ResourceTenant({
     setRevision((n) => n + 1);
   };
   const mutation = useResourceMutation(context, done);
+  useLayoutEffect(() => {
+    const target = focusOnTransition.current;
+    focusOnTransition.current = null;
+    if (target === "heading") heading.current?.focus();
+    if (target === "field") firstField.current?.focus();
+  }, [editing]);
   useEffect(() => {
     setTenant(undefined);
     void task.run(
@@ -44,7 +53,7 @@ export default function ResourceTenant({
   }, [revision]);
   return (
     <>
-      <h3>租户配置</h3>
+      <h3 ref={heading} tabIndex={-1}>租户配置</h3>
       <p className="warning">
         仅修改当前会话所属租户。保存后该租户的全部会话（包括当前会话）立即失效，需要重新登录。
       </p>
@@ -110,6 +119,7 @@ export default function ResourceTenant({
               help="0–100,000 的整数；0 表示不允许数据访问。不能低于已有活动域数"
             >
               <input
+                ref={firstField}
                 name="maxAdCount"
                 inputMode="numeric"
                 defaultValue={tenant?.maxAdCount ?? ""}
@@ -144,7 +154,13 @@ export default function ResourceTenant({
             </p>
             <ProofFields />
           </fieldset>
-          <FormActions busy={mutation.busy} cancel={() => done()}>
+          <FormActions
+            busy={mutation.busy}
+            cancel={() => {
+              focusOnTransition.current = "heading";
+              done();
+            }}
+          >
             保存租户配置
           </FormActions>
         </form>
@@ -156,6 +172,7 @@ export default function ResourceTenant({
                 onClick={() => {
                   setNotice("");
                   mutation.setError("");
+                  focusOnTransition.current = "field";
                   setEditing(true);
                 }}
               >
