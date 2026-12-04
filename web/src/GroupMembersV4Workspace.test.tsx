@@ -743,7 +743,7 @@ describe("observation and authorization races", () => {
     expect(screen.getByRole("button", { name: "下一页" })).toBeDisabled();
     expect(screen.getByLabelText("每页组数")).toHaveValue("25");
     expect(
-      screen.getByText("第 1 页 · 共 0 页（仅本次观测中的组）"),
+      screen.getByText("本次观测中没有该类别的可分页结果"),
     ).toBeVisible();
     expect(
       within(screen.getByRole("list", { name: "本次观测的组" })).queryAllByRole(
@@ -1024,6 +1024,8 @@ describe("same-observation raw DN references", () => {
       url.startsWith(referencesPath) ? response(references(url, 0)) : undefined;
     const region = await expandReferences();
     expect(region).toHaveTextContent("本观测未发现完全相同的 DN 文本引用");
+    expect(region).toHaveTextContent("本次观测中没有可分页的 DN 原文引用结果");
+    expect(region).not.toHaveTextContent("引用组第 1 页 · 共 0 页");
     expect(region).toHaveTextContent("member 未返回的组：2");
     expect(
       within(region).getByRole("button", { name: "引用组下一页" }),

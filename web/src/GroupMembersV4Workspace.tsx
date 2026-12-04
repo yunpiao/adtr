@@ -532,10 +532,9 @@ function Workspace({ profile, sessionChanged }: Props) {
                 上一页
               </button>
               <span>
-                第 {page.page.pageIdx} 页 · 共 {page.page.totalPage}{" "}
-                页（仅本次观测中的
-                {kind === "group" ? "组" : kind === "user" ? "用户" : "计算机"}
-                ）
+                {page.page.totalPage === 0
+                  ? "本次观测中没有该类别的可分页结果"
+                  : `第 ${page.page.pageIdx} 页 · 共 ${page.page.totalPage} 页（仅本次观测中的${kind === "group" ? "组" : kind === "user" ? "用户" : "计算机"}）`}
               </span>
               <button
                 disabled={page.page.pageIdx >= page.page.totalPage}
@@ -640,8 +639,9 @@ function Workspace({ profile, sessionChanged }: Props) {
                 引用组上一页
               </button>
               <span>
-                引用组第 {references.page.pageIdx} 页 · 共{" "}
-                {references.page.totalPage} 页
+                {references.page.totalPage === 0
+                  ? "本次观测中没有可分页的 DN 原文引用结果"
+                  : `引用组第 ${references.page.pageIdx} 页 · 共 ${references.page.totalPage} 页`}
               </span>
               <button
                 disabled={references.page.pageIdx >= references.page.totalPage}
