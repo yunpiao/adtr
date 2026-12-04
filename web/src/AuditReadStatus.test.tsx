@@ -1,3 +1,4 @@
+import { useLayoutEffect } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AuditWorkspace from "./AuditWorkspace";
@@ -345,6 +346,25 @@ describe("real reader and workspace recovery", () => {
       expect(changed).not.toHaveBeenCalled();
     },
   );
+  it("never exposes old rows to the first commit of a new read key", async () => {
+    const commits: Array<{ key: string; data: string | null; busy: boolean }> = [];
+    const changed = vi.fn();
+    function Probe({ requestKey }: { requestKey: string }) {
+      const read = useAuditRead(requestKey, async () => requestKey, changed);
+      useLayoutEffect(() => {
+        commits.push({ key: requestKey, data: read.data, busy: read.busy });
+      });
+      return null;
+    }
+    const view = render(<Probe requestKey="old" />);
+    await act(async () => {});
+    expect(commits.at(-1)).toEqual({ key: "old", data: "old", busy: false });
+    await act(async () => view.rerender(<Probe requestKey="new" />));
+    expect(commits.find((entry) => entry.key === "new")).toEqual({
+      key: "new", data: null, busy: true,
+    });
+    expect(commits.at(-1)).toEqual({ key: "new", data: "new", busy: false });
+  });
   it("ignores a late unauthorized response from a replaced read generation", async () => {
     let finish!: (r: Response) => void;
     const changed = vi.fn();
