@@ -1,4 +1,5 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { useLayoutEffect } from "react";
+import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
 import { taskError } from "./task-api";
@@ -34,5 +35,30 @@ describe("task read errors", () => {
       useTaskRead("custom", load, vi.fn(), undefined, () => "专用读取提示"),
     );
     await waitFor(() => expect(result.current.error).toBe("专用读取提示"));
+  });
+});
+
+it("does not expose a different task read key's rows in the first layout commit", async () => {
+  const commits: Array<{ key: string; data: string | null; busy: boolean }> = [];
+  const changed = vi.fn();
+  function Probe({ requestKey }: { requestKey: string }) {
+    const read = useTaskRead(requestKey, async () => requestKey, changed);
+    useLayoutEffect(() => {
+      commits.push({ key: requestKey, data: read.data, busy: read.busy });
+    });
+    return null;
+  }
+  const view = render(<Probe requestKey="page-1" />);
+  await waitFor(() =>
+    expect(commits.at(-1)).toEqual({
+      key: "page-1", data: "page-1", busy: false,
+    }),
+  );
+  await act(async () => view.rerender(<Probe requestKey="page-2" />));
+  expect(commits.find((entry) => entry.key === "page-2")).toEqual({
+    key: "page-2", data: null, busy: true,
+  });
+  expect(commits.at(-1)).toEqual({
+    key: "page-2", data: "page-2", busy: false,
   });
 });

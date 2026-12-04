@@ -36,35 +36,42 @@ export function useTaskRead<T>(
   poll: (value: T) => boolean = () => false,
   formatError: (error: unknown) => string = taskReadError,
 ) {
-  const [data, setData] = useState<T | null>(null),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(true),
-    [revision, setRevision] = useState(0);
-  const currentKey = useRef(key);
+  const [result, setResult] = useState<{
+    key: string;
+    data: T | null;
+    error: string;
+    busy: boolean;
+  }>({ key, data: null, error: "", busy: true });
+  const [revision, setRevision] = useState(0);
   const callbacks = useRef({ load, sessionChanged, poll, formatError });
   callbacks.current = { load, sessionChanged, poll, formatError };
   useEffect(() => {
     let alive = true,
       timer: ReturnType<typeof setTimeout>;
     const controller = new AbortController();
-    if (currentKey.current !== key) setData(null);
-    currentKey.current = key;
-    setError("");
-    setBusy(true);
+    setResult((previous) => ({
+      key,
+      data: previous.key === key ? previous.data : null,
+      error: "",
+      busy: true,
+    }));
     async function read() {
       try {
         const value = await callbacks.current.load(controller.signal);
         if (!alive) return;
-        setData(value);
-        setError("");
-        setBusy(false);
+        setResult({ key, data: value, error: "", busy: false });
         if (callbacks.current.poll(value)) timer = setTimeout(read, 1000);
       } catch (error) {
         if (!alive) return;
-        setData(null);
-        setBusy(false);
-        if (sessionError(error)) callbacks.current.sessionChanged();
-        else setError(callbacks.current.formatError(error));
+        const changed = sessionError(error);
+        const message = changed ? "" : callbacks.current.formatError(error);
+        setResult((previous) => ({
+          key,
+          data: null,
+          error: changed && previous.key === key ? previous.error : message,
+          busy: false,
+        }));
+        if (changed) callbacks.current.sessionChanged();
         if (retryRead(error)) timer = setTimeout(read, 2000);
       }
     }
@@ -75,7 +82,16 @@ export function useTaskRead<T>(
       controller.abort();
     };
   }, [key, revision]);
-  return { data, error, busy, refresh: () => setRevision((n) => n + 1) };
+  // Stamp rows, errors and their busy flag in the same state update. A
+  // render of a new query must not expose a previous query's result, even
+  // before the passive effect runs or while its first update is pending.
+  const current = result.key === key;
+  return {
+    data: current ? result.data : null,
+    error: current ? result.error : "",
+    busy: !current || result.busy,
+    refresh: () => setRevision((n) => n + 1),
+  };
 }
 export function useTaskMutation(
   sessionChanged: () => void,
