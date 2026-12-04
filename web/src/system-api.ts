@@ -568,8 +568,12 @@ const validHealth = (v: unknown): v is SystemHealth =>
       c.workerId.trim() !== "" &&
       ["queue", "recovery", "scheduler"].includes(c.cycle as string) &&
       ["success", "failure", "progress"].includes(c.status as string) &&
-      typeof c.evidence === "string" &&
+      // A queue lease/checkpoint is progress evidence, not a completed cycle.
+      (c.status === "progress"
+        ? c.cycle === "queue" && c.evidence === "executor_lease_or_checkpoint"
+        : c.evidence === "completed_cycle") &&
       available(c.availability) &&
+      (c.status !== "failure" || c.availability === "unavailable") &&
       (c.reason === undefined || typeof c.reason === "string") &&
       nullableDiagnosticTime(c.lastActivityAt) &&
       nullableDiagnosticTime(c.lastSuccessAt),

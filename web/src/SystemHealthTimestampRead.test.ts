@@ -24,7 +24,7 @@ const health = () => ({
       workerId: "worker-a",
       cycle: "queue",
       status: "success",
-      evidence: "persisted_activity",
+      evidence: "completed_cycle",
       availability: "available",
       lastActivityAt: "2024-02-29T04:34:59.123456+09:00" as string | null,
       lastSuccessAt: null as string | null,
