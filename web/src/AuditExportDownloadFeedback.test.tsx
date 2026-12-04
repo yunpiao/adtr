@@ -53,6 +53,7 @@ const detail = {
   },
   downloadReady: true,
   rowCount: 1,
+  snapshotAt: "2026-10-07T00:00:00.123456Z",
 };
 const identity = { "X-ADTR-User-ID": "1" };
 
