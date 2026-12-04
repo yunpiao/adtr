@@ -11,9 +11,13 @@ export default function SystemDiskOverview({ current }: { current: Current }) {
     current.snapshot?.storage.filter((item) => item.id === "runtime-root") ??
     [];
   const metric = roots.length === 1 ? roots[0] : undefined;
+  const matchesRoot =
+    metric?.mount === "/" && metric.scope === "runtime_filesystem";
   const trusted = !current.stale && current.availability === "available";
   const measured =
-    metric?.availability === "available" && metric.percent !== null;
+    matchesRoot &&
+    metric?.availability === "available" &&
+    metric.percent !== null;
   const known = trusted && measured;
   let explanation = "";
   if (!current.snapshot) {
@@ -24,6 +28,9 @@ export default function SystemDiskOverview({ current }: { current: Current }) {
   } else if (roots.length > 1) {
     explanation =
       "当前响应包含重复的 runtime-root 观测，无法确认唯一目标。请核对存储登记和采样，再刷新系统信息。";
+  } else if (!matchesRoot) {
+    explanation =
+      "runtime-root 的挂载点或观测范围与 API 根文件系统不符，无法确认使用率。请核对存储登记和采样，再刷新系统信息。";
   } else if (current.stale) {
     explanation = observationReason("stale_sample");
   } else if (!trusted) {

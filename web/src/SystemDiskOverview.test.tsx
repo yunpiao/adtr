@@ -222,6 +222,19 @@ describe("system overview runtime-root observation", () => {
     expect(panel()).not.toHaveTextContent("已有观测");
   });
 
+  it.each([
+    { mount: "/pgdata" },
+    { scope: "kernel_visible" },
+  ])("does not label a root ID with mismatched provenance as root evidence (%j)", (change) => {
+    const value = current();
+    Object.assign(value.snapshot!.storage[0], change);
+    render(<SystemDiskOverview current={value} />);
+    expectUnknown();
+    expect(panel()).toHaveTextContent("挂载点或观测范围与 API 根文件系统不符");
+    expect(panel()).not.toHaveTextContent("20.12%");
+    expect(panel()).not.toHaveTextContent("已有观测");
+  });
+
   it("replaces stale evidence with the next confirmed observation", () => {
     const stale = current();
     stale.stale = true;
