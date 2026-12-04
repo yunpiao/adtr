@@ -6,6 +6,7 @@ import {
   historyQuery,
   parseHistory,
   validExportID,
+  validUTC,
   type ExportHistoryQuery,
 } from "./audit-history";
 
@@ -509,7 +510,8 @@ export const auditAPI = {
       v.task.taskName !== "audit.export" ||
       typeof v.downloadReady !== "boolean" ||
       (v.rowCount !== undefined && !integer(v.rowCount, 0, 100000)) ||
-      (v.snapshotAt !== undefined && typeof v.snapshotAt !== "string") ||
+      ((v.snapshotAt !== undefined || v.downloadReady) &&
+        !validUTC(v.snapshotAt)) ||
       (v.downloadPath !== undefined && typeof v.downloadPath !== "string") ||
       (v.downloadReady &&
         (v.task.state !== "succeeded" || !integer(v.rowCount, 0, 100000)))
