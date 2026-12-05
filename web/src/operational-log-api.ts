@@ -583,9 +583,13 @@ async function json(response: Response, readOnly: boolean) {
 }
 export const logAPI = {
   async list(q: LogQuery, signal: AbortSignal, actor: number) {
+    const sent = {
+      ...q,
+      systemType: Array.isArray(q.systemType) ? [...q.systemType] : q.systemType,
+    };
     return parseLogList(
-      await json(await response(`?${logQuery(q)}`, signal, actor), true),
-      q,
+      await json(await response(`?${logQuery(sent)}`, signal, actor), true),
+      sent,
     );
   },
   async sources(signal: AbortSignal, actor: number) {
@@ -594,12 +598,16 @@ export const logAPI = {
     );
   },
   async history(q: BundleQuery, signal: AbortSignal, actor: number) {
+    const sent = {
+      ...q,
+      status: Array.isArray(q.status) ? [...q.status] : q.status,
+    };
     return parseBundleHistory(
       await json(
-        await response(`/bundles/history?${bundleQuery(q)}`, signal, actor),
+        await response(`/bundles/history?${bundleQuery(sent)}`, signal, actor),
         true,
       ),
-      q,
+      sent,
     );
   },
   async detail(id: string, signal: AbortSignal, actor: number) {
