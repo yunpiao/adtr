@@ -743,7 +743,7 @@ export const systemAPI = {
         v.alarmPercent === sent.percent &&
         integer(v.revision, 1) &&
         v.revision === sent.expectedRevision + 1 &&
-        date(v.updatedAt),
+        diagnosticTime(v.updatedAt),
     );
   },
 };

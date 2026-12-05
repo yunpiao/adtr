@@ -92,3 +92,36 @@ describe("storage alarm receipts bind to the sent request", () => {
     expect(dispatch).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("storage alarm receipt time follows the Go timestamp contract", () => {
+  it.each([
+    "2024-02-29T09:00:00.123456Z",
+    "2026-12-05T13:00:00.123456789+09:00",
+    "2026-12-05T13:00:00-03:30",
+  ])("keeps the original valid timestamp %s", async (timestamp) => {
+    const setting = { ...receipt(target), updatedAt: timestamp };
+    const dispatch = vi.fn(async () => Response.json({ result: 1, setting }));
+    vi.stubGlobal("fetch", dispatch);
+    await expect(systemAPI.settings({ ...target }, proof, csrf, new AbortController().signal))
+      .resolves.toEqual(setting);
+    expect(dispatch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    "2026-02-29T00:00:00Z",
+    "2026-04-31T00:00:00Z",
+    "2026-12-05T24:00:00Z",
+    "2026-12-05",
+    "2026-12-05T13:00:00",
+    "2026-12-05T13:00:00.1234567890Z",
+    "2026-12-05T13:00:00Z\n",
+    null,
+  ])("rejects a malformed timestamp %s on success without a repeat POST", async (timestamp) => {
+    const setting = { ...receipt(target), updatedAt: timestamp };
+    const dispatch = vi.fn(async () => Response.json({ result: 1, setting }));
+    vi.stubGlobal("fetch", dispatch);
+    await expect(systemAPI.settings({ ...target }, proof, csrf, new AbortController().signal))
+      .rejects.toMatchObject({ code: "invalid_response" });
+    expect(dispatch).toHaveBeenCalledTimes(1);
+  });
+});
