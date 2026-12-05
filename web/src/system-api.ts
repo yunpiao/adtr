@@ -728,23 +728,21 @@ export const systemAPI = {
     csrf: string,
     signal: AbortSignal,
   ) {
-    const value = await transport(
-      "/storage/settings",
-      signal,
-      { ...input, ...proof },
-      csrf,
-    );
+    // Check the receipt against the scalars sent with this write, even if
+    // the caller reuses the input object before the response arrives.
+    const sent = { ...input, ...proof };
+    const value = await transport("/storage/settings", signal, sent, csrf);
     if (!object(value) || value.result !== 1)
       throw new ApiError("invalid_response");
     return checked(
       value.setting,
       (v): v is AlarmSetting =>
         object(v) &&
-        v.instance === input.instance &&
-        v.storageId === input.storageId &&
-        v.alarmPercent === input.percent &&
+        v.instance === sent.instance &&
+        v.storageId === sent.storageId &&
+        v.alarmPercent === sent.percent &&
         integer(v.revision, 1) &&
-        v.revision === input.expectedRevision + 1 &&
+        v.revision === sent.expectedRevision + 1 &&
         date(v.updatedAt),
     );
   },
