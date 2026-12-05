@@ -149,15 +149,30 @@ export async function messageRequest(
     if (signal.aborted) throw error;
     throw new ApiError("network");
   }
+  // A gateway may return HTML or omit the JSON error on denied reads.
+  // Keep those reads out of the retryable response-error path; POST uncertainty
+  // and real server error codes keep their existing handling.
+  const readDenial =
+    body === undefined
+      ? response.status === 401
+        ? "unauthenticated"
+        : response.status === 403
+          ? "forbidden"
+          : undefined
+      : undefined;
   const value = await response.json().catch(() => {
-    throw new ApiError("invalid_response", response.status);
+    if (readDenial && signal.aborted) throw new DOMException("Aborted", "AbortError");
+    throw new ApiError(readDenial ?? "invalid_response", response.status);
   });
   if (signal.aborted) throw new DOMException("Aborted", "AbortError");
   if (!response.ok)
     throw new ApiError(
-      object(value) && typeof value.error === "string"
+      object(value) &&
+        typeof value.error === "string" &&
+        (!readDenial ||
+          /^[a-z][a-z0-9_]{0,63}$/u.exec(value.error)?.[0] === value.error)
         ? value.error
-        : "internal",
+        : (readDenial ?? "internal"),
       response.status,
     );
   return value;
