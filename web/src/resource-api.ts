@@ -207,21 +207,35 @@ export async function readResourceGroupList(
 ): Promise<ResourceList> {
   const result = await resourceRequest<ResourceList>(`/groups?${query}`, signal);
   const params = new URLSearchParams(query);
-  const pageIdx = Number(params.get("pageIdx") ?? 1);
-  const pageSize = Number(params.get("pageSize") ?? 20);
+  const pageIndices = params.getAll("pageIdx");
+  const pageSizes = params.getAll("pageSize");
+  const rawPage = pageIndices[0] ?? "1";
+  const rawSize = pageSizes[0] ?? "20";
+  const pageIdx = Number(rawPage);
+  const pageSize = Number(rawSize);
+  const all = pageSize === -1;
+  const limit = all ? 1000 : pageSize;
+  const offset = (pageIdx - 1) * limit;
   const page = result?.page;
-  const limit = pageSize === -1 ? 1000 : pageSize;
   if (
+    pageIndices.length > 1 ||
+    pageSizes.length > 1 ||
+    !/^[+-]?[0-9]+$/u.test(rawPage) ||
+    !/^[+-]?[0-9]+$/u.test(rawSize) ||
+    pageIdx < 1 ||
+    pageIdx > 1000000 ||
+    (all ? pageIdx !== 1 : pageSize < 1 || pageSize > 100) ||
     !page ||
     page.pageIdx !== pageIdx ||
     page.pageSize !== pageSize ||
     !Number.isSafeInteger(page.total) ||
     page.total < 0 ||
-    !Number.isSafeInteger(page.totalPage) ||
-    page.totalPage < 0 ||
-    typeof result.exhausted !== "boolean" ||
+    (all && page.total > limit) ||
+    page.totalPage !== Math.ceil(page.total / limit) ||
     !Array.isArray(result.metas) ||
-    result.metas.length > limit
+    result.metas.length > limit ||
+    // COUNT and SELECT may see different committed rows.
+    result.exhausted !== (offset + result.metas.length >= page.total)
   )
     throw new ApiError("invalid_response");
 
