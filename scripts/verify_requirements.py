@@ -118,6 +118,11 @@ def main():
         raise SystemExit("Requirements: catalog is not valid UTF-8") from None
     except json.JSONDecodeError:
         raise SystemExit("Requirements: malformed catalog JSON") from None
+    except RecursionError:
+        raise SystemExit("Requirements: catalog JSON exceeds parser nesting limit") from None
+    except ValueError:
+        # The standard decoder can raise plain ValueError for oversized integers.
+        raise SystemExit("Requirements: catalog JSON contains an integer beyond parser limits") from None
 
     require(isinstance(ledger, dict), "ledger must be an object")
     features = ledger.get("features")

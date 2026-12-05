@@ -154,6 +154,31 @@ class RequirementsLedgerContract(unittest.TestCase):
                     self.assertEqual(result.stdout, "")
                     self.assertIn("non-JSON numeric constant", result.stderr)
 
+    def test_decoder_limits_report_a_contract_error_without_traceback(self):
+        raw = CATALOG.read_bytes()
+        old = b'"scope": {'
+        self.assertIn(old, raw)
+        # The C decoder can have a different ceiling from Python recursion.
+        depth = max(12_000, sys.getrecursionlimit() + 100)
+        limit_cases = [
+            (b"[" * depth + b"0" + b"]" * depth,
+             "catalog JSON exceeds parser nesting limit"),
+        ]
+        # Python versions with an integer digit cap fail inside json.loads
+        # before the ledger's own shape validators can inspect the value.
+        integer_limit = getattr(sys, "get_int_max_str_digits", lambda: 0)()
+        if integer_limit:
+            limit_cases.append((b"9" * (integer_limit + 1),
+                                "catalog JSON contains an integer beyond parser limits"))
+        for value, expected in limit_cases:
+            source = raw.replace(old, b'"limit_fixture": ' + value + b', "scope": {', 1)
+            for optimized in (False, True):
+                with self.subTest(expected=expected, optimized=optimized):
+                    result = self.run_checker(raw=source, optimized=optimized)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertEqual(result.stdout, "")
+                    self.assertEqual(result.stderr, f"Requirements: {expected}\n")
+
     def test_declared_scope_counts_match_the_validated_feature_records(self):
         for key, count, message in (
             ("requirements", 209, "inconsistent declared requirement count"),
