@@ -399,12 +399,7 @@ export const auditAPI = {
   },
   async columns(signal: AbortSignal): Promise<ColumnCatalogue> {
     const v = await transport("/columns", signal);
-    const validSelection = (s: unknown) =>
-      strings(s) &&
-      s.length > 0 &&
-      s.length <= 8 &&
-      new Set(s).size === s.length &&
-      s.every((x) => auditColumns.includes(x as AuditColumn));
+    const defaults = object(v) ? v.defaultColumns : undefined;
     if (
       !object(v) ||
       v.maxColumns !== 8 ||
@@ -414,10 +409,14 @@ export const auditAPI = {
         (x) =>
           object(x) &&
           auditColumns.includes(x.prop as AuditColumn) &&
-          typeof x.label === "string",
+          typeof x.label === "string" &&
+          x.label.trim() !== "",
       ) ||
       new Set(v.columns.map((x) => x.prop)).size !== 8 ||
-      !validSelection(v.defaultColumns)
+      !strings(defaults) ||
+      // The server projects each advertised prop in the same default order.
+      defaults.length !== v.columns.length ||
+      !v.columns.every((column, index) => column.prop === defaults[index])
     )
       throw new ApiError("invalid_response");
     return v as unknown as ColumnCatalogue;
