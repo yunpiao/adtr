@@ -126,11 +126,14 @@ export function validAuditRow(v: unknown): v is AuditRow {
     ) &&
     typeof v.source === "string" &&
     v.ID.startsWith(`${v.source}.`) &&
+    // The signed SQL bigint remains decimal text, not a JS number.
+    BigInt(v.ID.slice(v.source.length + 1)) <= 9223372036854775807n &&
     nullableString(v.loginUser) &&
     nullableString(v.sourceIp) &&
     nullableString(v.domainId) &&
     (v.userId === null || integer(v.userId, 1)) &&
-    ["event", "eventArgs", "CreateTm", "logTypeName"].every(
+    validUTC(v.CreateTm) &&
+    ["event", "eventArgs", "logTypeName"].every(
       (k) => typeof v[k] === "string",
     ) &&
     ["NONE", "SUCCESS", "FAIL"].includes(v.eventResult as string) &&
