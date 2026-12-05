@@ -338,6 +338,7 @@ export function parseLogList(v: unknown, query: LogQuery): LogList {
   }
   return v as unknown as LogList;
 }
+const maxRecorderReports = 100;
 export function parseSources(v: unknown): LogSources {
   const counts = [
     "accepted",
@@ -357,7 +358,8 @@ export function parseSources(v: unknown): LogSources {
     v.modules.length !== 2 ||
     new Set(v.modules.map((m) => m?.module)).size !== 2 ||
     !Array.isArray(v.reports) ||
-    v.reports.length > 100
+    v.reports.length > maxRecorderReports ||
+    (v.reportsTruncated && v.reports.length !== maxRecorderReports)
   )
     return fail();
   for (const m of v.modules)
@@ -380,7 +382,11 @@ export function parseSources(v: unknown): LogSources {
           time(m.firstRecordedAt) > time(m.lastRecordedAt))
     )
       return fail();
-  for (const report of v.reports)
+  // SourcesTx emits the newest reports first, breaking timestamp ties by
+  // ascending process ID with PostgreSQL's "C" collation (ASCII UUIDs).
+  let previousTime: bigint | null = null;
+  let previousID = "";
+  for (const report of v.reports) {
     if (
       !object(report) ||
       !exact(report, [
@@ -403,6 +409,16 @@ export function parseSources(v: unknown): LogSources {
       report.evidence !== "incomplete_process_observation"
     )
       return fail();
+    const reportedTime = time(report.reportedAt);
+    if (
+      previousTime !== null &&
+      (reportedTime > previousTime ||
+        (reportedTime === previousTime && report.processId <= previousID))
+    )
+      return fail();
+    previousTime = reportedTime;
+    previousID = report.processId;
+  }
   if (new Set(v.reports.map((r) => r.processId)).size !== v.reports.length)
     return fail();
   return v as unknown as LogSources;
