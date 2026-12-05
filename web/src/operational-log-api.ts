@@ -362,7 +362,8 @@ export function parseSources(v: unknown): LogSources {
     (v.reportsTruncated && v.reports.length !== maxRecorderReports)
   )
     return fail();
-  for (const m of v.modules)
+  let firstRecorded: bigint | null = null;
+  for (const m of v.modules) {
     if (
       !object(m) ||
       !exact(m, [
@@ -382,6 +383,16 @@ export function parseSources(v: unknown): LogSources {
           time(m.firstRecordedAt) > time(m.lastRecordedAt))
     )
       return fail();
+    if (utc(m.firstRecordedAt)) {
+      const first = time(m.firstRecordedAt);
+      if (firstRecorded === null || first < firstRecorded)
+        firstRecorded = first;
+    }
+  }
+  // SourcesTx computes this minimum from the same module counts in one query.
+  const coverageFirst = v.coverage.firstRecordedAt;
+  if ((coverageFirst === null ? null : time(coverageFirst)) !== firstRecorded)
+    return fail();
   // SourcesTx emits the newest reports first, breaking timestamp ties by
   // ascending process ID with PostgreSQL's "C" collation (ASCII UUIDs).
   let previousTime: bigint | null = null;
