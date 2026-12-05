@@ -275,13 +275,14 @@ export const messageAPI = {
     return value;
   },
   async query(query: MessageQuery, csrf: string, signal: AbortSignal) {
-    const body = messageQueryBody(query),
+    const sent = { ...query };
+    const body = messageQueryBody(sent),
       value = await messageRequest("/query", signal, body, csrf);
     if (
       !validMessageSnapshot(value) ||
       value.offset !== 0 ||
-      value.limit !== query.limit ||
-      !matchesMessageQuery(value, query)
+      value.limit !== sent.limit ||
+      !matchesMessageQuery(value, sent)
     )
       return fail();
     return value;
@@ -297,29 +298,35 @@ export const messageAPI = {
       !integer(offset, 0, Number.MAX_SAFE_INTEGER)
     )
       throw new ApiError("invalid_input");
+    // Bind both the URL and the post-await checks to this confirmed result.
+    const { resultId, limit, total, confirmedAt, expiresAt } = snapshot;
+    const counts = { ...snapshot.counts };
+    const previousRows =
+      offset === snapshot.offset ? snapshot.items.map((row) => ({ ...row })) : null;
+    const sentQuery = query === undefined ? undefined : { ...query };
     const params = new URLSearchParams({
-      resultId: snapshot.resultId,
+      resultId,
       offset: String(offset),
-      limit: String(snapshot.limit),
+      limit: String(limit),
     });
     const value = await messageRequest(`/page?${params}`, signal);
     if (
       !validMessageSnapshot(value) ||
-      value.resultId !== snapshot.resultId ||
+      value.resultId !== resultId ||
       value.offset !== offset ||
-      value.limit !== snapshot.limit ||
-      value.total !== snapshot.total ||
-      value.confirmedAt !== snapshot.confirmedAt ||
-      value.expiresAt !== snapshot.expiresAt ||
-      value.counts.all !== snapshot.counts.all ||
-      value.counts.unread !== snapshot.counts.unread ||
-      value.counts.read !== snapshot.counts.read ||
-      (query !== undefined && !matchesMessageQuery(value, query)) ||
-      (offset === snapshot.offset &&
+      value.limit !== limit ||
+      value.total !== total ||
+      value.confirmedAt !== confirmedAt ||
+      value.expiresAt !== expiresAt ||
+      value.counts.all !== counts.all ||
+      value.counts.unread !== counts.unread ||
+      value.counts.read !== counts.read ||
+      (sentQuery !== undefined && !matchesMessageQuery(value, sentQuery)) ||
+      (previousRows !== null &&
         value.items.some((row, index) =>
           Object.entries(row).some(
             ([key, item]) =>
-              item !== snapshot.items[index]?.[key as keyof MessageEntry],
+              item !== previousRows[index]?.[key as keyof MessageEntry],
           ),
         ))
     )
@@ -333,21 +340,22 @@ export const messageAPI = {
   ): Promise<MessageLocation> {
     if (!messageID(snapshot.resultId) || !messageID(id))
       throw new ApiError("invalid_message_id");
+    const { resultId, limit, total } = snapshot;
     const params = new URLSearchParams({
-      resultId: snapshot.resultId,
+      resultId,
       messageId: id,
-      limit: String(snapshot.limit),
+      limit: String(limit),
     });
     const value = await messageRequest(`/locate?${params}`, signal);
     if (
       !object(value) ||
       !exact(value, ["resultId", "found", "index", "page"]) ||
-      value.resultId !== snapshot.resultId ||
+      value.resultId !== resultId ||
       typeof value.found !== "boolean" ||
       (value.found
-        ? !integer(value.index, 0, snapshot.total - 1) ||
+        ? !integer(value.index, 0, total - 1) ||
           value.page !==
-            Math.floor((value.index as number) / snapshot.limit) + 1
+            Math.floor((value.index as number) / limit) + 1
         : value.index !== -1 || value.page !== 0)
     )
       return fail();
