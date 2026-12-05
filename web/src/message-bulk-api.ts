@@ -148,24 +148,32 @@ export const bulkAPI = {
   ) {
     if (!validBulkInput(input) || !integer(target, 1, 1000))
       throw new ApiError("invalid_input");
+    // Use the same request value for the budget, transport and receipt, even
+    // if a caller replaces its selection while this operation is in flight.
+    const sent: BulkInput = { ...input };
+    if (sent.selection === "selected") {
+      const ids = sent.messageIds;
+      // JSON serializes array elements by index, not through an iterator.
+      sent.messageIds = Array.from({ length: ids.length }, (_, index) => ids[index]);
+    }
     if (
       mode === "start" &&
-      new TextEncoder().encode(JSON.stringify(input)).length > 32768
+      new TextEncoder().encode(JSON.stringify(sent)).length > 32768
     )
       throw new ApiError("bulk_request_too_large");
     const value =
       mode === "lookup"
         ? await messageRequest(
-            `/bulk-read-operation?${new URLSearchParams({ operationId: input.operationId })}`,
+            `/bulk-read-operation?${new URLSearchParams({ operationId: sent.operationId })}`,
             signal,
           )
         : await messageRequest(
             mode === "start" ? "/bulk-read" : "/bulk-read-cancel",
             signal,
-            mode === "start" ? input : { operationId: input.operationId },
+            mode === "start" ? sent : { operationId: sent.operationId },
             csrf,
           );
-    if (!validBulkOperation(value, input, target))
+    if (!validBulkOperation(value, sent, target))
       throw new ApiError("invalid_response");
     return value;
   },
