@@ -179,13 +179,13 @@ describe.each(["list", "domains"] as const)(
       fetcher.mockImplementation(() => response({ error: code }, status));
       await expect(read(query)).rejects.toMatchObject({ code, status });
     });
-    it("retains row-count, total-page, exhaustion and bounded-all checks", async () => {
+    it("retains total-page, exhaustion and bounded-all checks", async () => {
       const valid = result(kind);
       for (const value of [
         {
           ...valid,
           page: { ...valid.page, total: 21, totalPage: 2 },
-          exhausted: false,
+          exhausted: true,
         },
         { ...valid, page: { ...valid.page, totalPage: 2 } },
         { ...valid, exhausted: false },

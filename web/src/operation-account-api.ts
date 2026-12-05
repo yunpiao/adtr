@@ -208,15 +208,16 @@ function validPage(
     String(value.pageSize) !== (sizes[0] ?? "20")
   )
     return false;
-  const size =
-    value.pageSize === -1 ? Math.max(value.total, 1) : value.pageSize;
+  const size = value.pageSize === -1 ? 1000 : value.pageSize;
   if (value.pageSize === -1 && (value.pageIdx !== 1 || value.total > 1000))
     return false;
+  // COUNT and the page SELECT can see different committed rows. Check the
+  // limit and the server's exhaustion formula, not an exact row count.
+  const offset = (value.pageIdx - 1) * size;
   return (
     value.totalPage === Math.ceil(value.total / size) &&
-    length ===
-      Math.min(size, Math.max(0, value.total - (value.pageIdx - 1) * size)) &&
-    exhausted === value.pageIdx >= value.totalPage
+    length <= size &&
+    exhausted === (offset + length >= value.total)
   );
 }
 async function transport(
