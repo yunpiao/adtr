@@ -201,6 +201,17 @@ export function parseTenant(
 export const groupDomainIDs = (group: ResourceInput) =>
   group.datas.flatMap((data) => data.resources);
 
+// ResourceMeta is projected via time.Time.UTC(), not a browser-local date.
+function validResourceCreatedTime(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const utc =
+    /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?Z$/u;
+  if (utc.exec(value)?.[0] !== value) return false;
+  const wall = value.slice(0, 19);
+  const parsed = new Date(wall + "Z");
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 19) === wall;
+}
+
 export async function readResourceGroupList(
   query: string,
   signal: AbortSignal,
@@ -247,7 +258,7 @@ export async function readResourceGroupList(
       seen.has(group.id) ||
       typeof group.name !== "string" ||
       typeof group.mark !== "string" ||
-      typeof group.createTime !== "string" ||
+      !validResourceCreatedTime(group.createTime) ||
       !Number.isSafeInteger(group.applyRoleCount) ||
       group.applyRoleCount < 0 ||
       !Array.isArray(group.datas) ||
@@ -276,7 +287,7 @@ export async function readResourceGroupDetail(id: string, signal: AbortSignal) {
     typeof meta.mark !== "string" ||
     !Number.isSafeInteger(meta.applyRoleCount) ||
     meta.applyRoleCount < 0 ||
-    typeof meta.createTime !== "string" ||
+    !validResourceCreatedTime(meta.createTime) ||
     !Array.isArray(meta.datas) ||
     !meta.datas.every(
       (data) =>
