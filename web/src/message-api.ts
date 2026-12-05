@@ -260,18 +260,20 @@ export function validMessageReadReceipt(
 }
 export const messageAPI = {
   async markRead(input: MessageReadInput, csrf: string, signal: AbortSignal) {
-    if (!validMessageReadInput(input)) throw new ApiError("invalid_input");
-    const value = await messageRequest("/read", signal, input, csrf);
-    if (!validMessageReadReceipt(value, input)) return fail();
+    const sent = { ...input };
+    if (!validMessageReadInput(sent)) throw new ApiError("invalid_input");
+    const value = await messageRequest("/read", signal, sent, csrf);
+    if (!validMessageReadReceipt(value, sent)) return fail();
     return value;
   },
   async readOperation(input: MessageReadInput, signal: AbortSignal) {
-    if (!validMessageReadInput(input)) throw new ApiError("invalid_input");
+    const sent = { ...input };
+    if (!validMessageReadInput(sent)) throw new ApiError("invalid_input");
     const value = await messageRequest(
-      `/read-operation?${new URLSearchParams({ operationId: input.operationId })}`,
+      `/read-operation?${new URLSearchParams({ operationId: sent.operationId })}`,
       signal,
     );
-    if (!validMessageReadReceipt(value, input)) return fail();
+    if (!validMessageReadReceipt(value, sent)) return fail();
     return value;
   },
   async query(query: MessageQuery, csrf: string, signal: AbortSignal) {
