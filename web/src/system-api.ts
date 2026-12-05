@@ -473,9 +473,10 @@ const validInfo = (v: unknown): v is SystemInfo =>
   typeof v.version.goVersion === "string" &&
   object(v.basic) &&
   typeof v.basic.systemName === "string" &&
-  ["ip", "companyName", "officialWebsite"].every((k) =>
-    nullableString((v.basic as Record<string, unknown>)[k]),
-  ) &&
+  // The server deliberately does not project a service IP.
+  v.basic.ip === null &&
+  nullableString(v.basic.companyName) &&
+  nullableString(v.basic.officialWebsite) &&
   object(v.upgrade) &&
   nullableString(v.upgrade.upgradeEngineVersion) &&
   nullableString(v.upgrade.upgradeMajorVersion) &&
@@ -483,6 +484,13 @@ const validInfo = (v: unknown): v is SystemInfo =>
   validCurrent(v.current) &&
   object(v.capabilities) &&
   Object.values(v.capabilities).every((x) => typeof x === "string");
+// Match os.Hostname with the server's validAccessText guard, not DNS syntax.
+const validNodeHostName = (v: unknown) =>
+  v === null ||
+  (typeof v === "string" &&
+    v !== "" &&
+    Array.from(v).length <= 255 &&
+    !/[\p{Cc}\ud800-\udfff]/u.test(v));
 const validNodes = (v: unknown): v is { nodeList: SystemNode[] } =>
   object(v) &&
   Array.isArray(v.nodeList) &&
@@ -491,8 +499,8 @@ const validNodes = (v: unknown): v is { nodeList: SystemNode[] } =>
     (n) =>
       object(n) &&
       n.instance === "local-api" &&
-      nullableString(n.hostName) &&
-      nullableString(n.ip) &&
+      validNodeHostName(n.hostName) &&
+      n.ip === null &&
       n.scope === "kernel_visible" &&
       available(n.availability),
   );
