@@ -61,6 +61,70 @@ class RequirementsLedgerContract(unittest.TestCase):
                 self.assertEqual(result.stdout, SUCCESS)
                 self.assertEqual(result.stderr, "")
 
+    def test_structural_failures_report_a_contract_error_without_traceback(self):
+        invalid = [
+            (b"[]", "ledger must be an object"),
+            (b"null", "ledger must be an object"),
+            (b"{}", "features must be an array"),
+            (b'{"features": {}}', "features must be an array"),
+            (b'{"features": null}', "features must be an array"),
+            (b'{"features": [null]}', "feature 1 must be an object"),
+            (b'{"features": [{}]}', "feature 1 has invalid id"),
+            (b'{"features": [{"id": []}]}', "feature 1 has invalid id"),
+            (b'{"features": [{"id":"AD-F-001","group":{}}]}', "AD-F-001: invalid group"),
+            (b"\xff", "catalog is not valid UTF-8"),
+            (b'{"features": [}', "malformed catalog JSON"),
+        ]
+        for raw, signature in invalid:
+            for optimized in (False, True):
+                with self.subTest(raw=raw, optimized=optimized):
+                    result = self.run_checker(raw=raw, optimized=optimized)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertEqual(result.stdout, "")
+                    self.assertEqual(result.stderr, f"Requirements: {signature}\n")
+
+    def test_escaped_unpaired_surrogates_in_frozen_descriptors_fail_cleanly(self):
+        raw = CATALOG.read_bytes()
+        for mutation in (
+            lambda item: item["source_workbook"].update(name="bad\ud800"),
+            lambda item: item["features"][0].update(description="bad\udc00"),
+        ):
+            item = json.loads(raw)
+            mutation(item)
+            mutated = json.dumps(item, ensure_ascii=True).encode("utf-8")
+            for optimized in (False, True):
+                with self.subTest(optimized=optimized):
+                    result = self.run_checker(raw=mutated, optimized=optimized)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertEqual(result.stdout, "")
+                    self.assertEqual(
+                        result.stderr,
+                        "Requirements: invalid Unicode in frozen requirement descriptors\n",
+                    )
+
+    def test_required_fields_fail_with_specific_contract_errors(self):
+        for key, value, expected in (
+            ("source_row", None, "invalid workbook source row or sheet"),
+            ("source_sheet", None, "invalid workbook source row or sheet"),
+            ("issue", None, "AD-F-001: invalid requirement issue link"),
+            ("status", [], "AD-F-001: invalid requirement status"),
+            ("status", None, "AD-F-001: invalid requirement status"),
+            ("product_accepted", None, "AD-F-001: inconsistent acceptance status"),
+        ):
+            def mutate(ledger):
+                first = next(f for f in ledger["features"] if f["id"] == "AD-F-001")
+                if value is None:
+                    del first[key]
+                else:
+                    first[key] = value
+
+            for optimized in (False, True):
+                with self.subTest(key=key, value=value, optimized=optimized):
+                    result = self.run_checker(mutate, optimized=optimized)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertEqual(result.stdout, "")
+                    self.assertEqual(result.stderr, f"Requirements: {expected}\n")
+
     def test_duplicate_json_keys_cannot_shadow_the_ledger(self):
         raw = CATALOG.read_bytes()
         for old, new, key in (

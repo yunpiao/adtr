@@ -33,6 +33,15 @@ def clean_notes(value):
     return isinstance(value, list) and all(isinstance(note, str) and note.strip() for note in value)
 
 
+def canonical_sha256(value, context):
+    text = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    try:
+        encoded = text.encode("utf-8")
+    except UnicodeEncodeError:
+        raise SystemExit(f"Requirements: invalid Unicode in {context}") from None
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def frozen_mapping_sha256(workbook_sha, features):
     """Bind relationships, not JSON formatting or mutable acceptance evidence."""
     rows = sorted(
@@ -42,8 +51,7 @@ def frozen_mapping_sha256(workbook_sha, features):
         ]
         for f in features
     )
-    encoded = json.dumps([workbook_sha, rows], ensure_ascii=False, separators=(",", ":"))
-    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+    return canonical_sha256([workbook_sha, rows], "frozen workbook mapping")
 
 
 def check_descriptors(workbook, features):
@@ -60,9 +68,9 @@ def check_descriptors(workbook, features):
             )
             row.append(value)
         rows.append(row)
-    encoded = json.dumps([name, sorted(rows)], ensure_ascii=False, separators=(",", ":"))
     require(
-        hashlib.sha256(encoded.encode("utf-8")).hexdigest() == FROZEN_DESCRIPTORS_SHA256,
+        canonical_sha256([name, sorted(rows)], "frozen requirement descriptors")
+        == FROZEN_DESCRIPTORS_SHA256,
         "frozen requirement descriptors changed",
     )
 
@@ -100,12 +108,29 @@ def reject_non_json_constant(token):
 
 
 def main():
-    ledger = json.loads(
-        Path("requirements/catalog.json").read_text(encoding="utf-8"),
-        object_pairs_hook=distinct_json_object,
-        parse_constant=reject_non_json_constant,
-    )
-    features = ledger["features"]
+    try:
+        ledger = json.loads(
+            Path("requirements/catalog.json").read_text(encoding="utf-8"),
+            object_pairs_hook=distinct_json_object,
+            parse_constant=reject_non_json_constant,
+        )
+    except UnicodeDecodeError:
+        raise SystemExit("Requirements: catalog is not valid UTF-8") from None
+    except json.JSONDecodeError:
+        raise SystemExit("Requirements: malformed catalog JSON") from None
+
+    require(isinstance(ledger, dict), "ledger must be an object")
+    features = ledger.get("features")
+    require(isinstance(features, list), "features must be an array")
+    for index, feature in enumerate(features, start=1):
+        require(isinstance(feature, dict), f"feature {index} must be an object")
+        requirement = feature.get("id")
+        require(
+            isinstance(requirement, str) and requirement.strip(),
+            f"feature {index} has invalid id",
+        )
+        group = feature.get("group")
+        require(isinstance(group, str) and group.strip(), f"{requirement}: invalid group")
     expected = {f"AD-F-{index:03d}" for index in range(1, 210)}
     actual = [feature["id"] for feature in features]
     require(len(actual) == len(set(actual)) == 209, "requirement duplication or scope reduction")
@@ -126,9 +151,9 @@ def main():
         )
     rows = []
     for feature in features:
-        row = feature["source_row"]
+        row = feature.get("source_row")
         require(
-            type(row) is int and row > 1 and feature["source_sheet"] == "AD 功能清单",
+            type(row) is int and row > 1 and feature.get("source_sheet") == "AD 功能清单",
             "invalid workbook source row or sheet",
         )
         rows.append(row)
@@ -136,7 +161,7 @@ def main():
     issue_by_group = {}
     group_by_issue = {}
     for feature in features:
-        group, issue = feature["group"], feature["issue"]
+        group, issue = feature["group"], feature.get("issue")
         require(matches(ISSUE_URL, issue), f"{feature['id']}: invalid requirement issue link")
         require(
             issue_by_group.setdefault(group, issue) == issue,
@@ -181,13 +206,17 @@ def main():
     check_descriptors(workbook, features)
     allowed = {"not_started", "in_progress", "implemented_verified_slice", "accepted"}
     for feature in features:
-        require(feature["status"] in allowed, "invalid requirement status")
+        status = feature.get("status")
         require(
-            type(feature["product_accepted"]) is bool
-            and feature["product_accepted"] == (feature["status"] == "accepted"),
+            isinstance(status, str) and status in allowed,
+            f"{feature['id']}: invalid requirement status",
+        )
+        product_accepted = feature.get("product_accepted")
+        require(
+            type(product_accepted) is bool and product_accepted == (status == "accepted"),
             f"{feature['id']}: inconsistent acceptance status",
         )
-        if feature["status"] in {"implemented_verified_slice", "accepted"}:
+        if status in {"implemented_verified_slice", "accepted"}:
             check_evidence(feature)
     accepted_count = scope.get("product_accepted")
     require(
