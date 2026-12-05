@@ -297,6 +297,13 @@ export const taskAPI = {
     const params = new URLSearchParams(query);
     const pageIdx = taskListPageValue(params, "pageIdx", 1, 1_000_000);
     const pageSize = taskListPageValue(params, "pageSize", 20, 100);
+    // Go accepts at most one nonempty value per explicit filter. A 2xx reply
+    // must not silently bind an ambiguous query to its first value.
+    for (const key of ["taskName", "domainId", "state", "visibility"]) {
+      const values = params.getAll(key);
+      if (values.length > 1 || values[0] === "")
+        throw new ApiError("invalid_response");
+    }
     const taskName = params.get("taskName");
     const domainId = params.get("domainId");
     const state = params.get("state");
