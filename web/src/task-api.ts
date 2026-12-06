@@ -390,15 +390,20 @@ export const taskAPI = {
     csrf: string,
     signal: AbortSignal,
   ): Promise<Submission> {
-    const data = await taskTransport(
-      "/submit",
-      signal,
-      { ...input, ...proof },
-      csrf,
-    );
+    const sent = { ...input, ...proof };
+    const data = await taskTransport("/submit", signal, sent, csrf);
     if (!object(data) || typeof data.replayed !== "boolean")
       throw new ApiError("invalid_response");
     assertTask(data.task);
+    // The server reads both new and replayed rows by the submitted kind,
+    // domain and idempotency key, and requires the requested payload version.
+    if (
+      data.task.taskName !== sent.taskName ||
+      data.task.domainId !== sent.domainId ||
+      data.task.payloadVersion !== sent.payloadVersion ||
+      data.task.parentTaskUUID !== ""
+    )
+      throw new ApiError("invalid_response");
     return data as unknown as Submission;
   },
   async cancel(
