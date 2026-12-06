@@ -212,6 +212,22 @@ function validResourceCreatedTime(value: unknown): value is string {
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 19) === wall;
 }
 
+// scanResourceMeta emits no bucket for an empty group, or one nonempty
+// AD bucket whose domain IDs are unique in the membership table.
+function validResourceMembership(value: unknown): value is ResourceData[] {
+  if (!Array.isArray(value)) return false;
+  if (value.length === 0) return true;
+  if (value.length !== 1) return false;
+  const bucket = value[0];
+  return (
+    bucket?.appName === "ad" &&
+    Array.isArray(bucket.resources) &&
+    bucket.resources.length > 0 &&
+    bucket.resources.every((id: unknown) => typeof id === "string") &&
+    new Set(bucket.resources).size === bucket.resources.length
+  );
+}
+
 export async function readResourceGroupList(
   query: string,
   signal: AbortSignal,
@@ -261,13 +277,7 @@ export async function readResourceGroupList(
       !validResourceCreatedTime(group.createTime) ||
       !Number.isSafeInteger(group.applyRoleCount) ||
       group.applyRoleCount < 0 ||
-      !Array.isArray(group.datas) ||
-      !group.datas.every(
-        (data) =>
-          data?.appName === "ad" &&
-          Array.isArray(data.resources) &&
-          data.resources.every((resource) => typeof resource === "string"),
-      )
+      !validResourceMembership(group.datas)
     )
       throw new ApiError("invalid_response");
     seen.add(group.id);
@@ -288,13 +298,7 @@ export async function readResourceGroupDetail(id: string, signal: AbortSignal) {
     !Number.isSafeInteger(meta.applyRoleCount) ||
     meta.applyRoleCount < 0 ||
     !validResourceCreatedTime(meta.createTime) ||
-    !Array.isArray(meta.datas) ||
-    !meta.datas.every(
-      (data) =>
-        data?.appName === "ad" &&
-        Array.isArray(data.resources) &&
-        data.resources.every((resource) => typeof resource === "string"),
-    )
+    !validResourceMembership(meta.datas)
   ) {
     throw new ApiError("invalid_response");
   }

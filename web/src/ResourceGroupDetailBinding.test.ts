@@ -76,3 +76,19 @@ describe("resource group detail identity", () => {
       .rejects.toMatchObject({ code: "not_found", status: 404 });
   });
 });
+
+it.each([
+  ["zero buckets", [], true],
+  ["one member bucket", [{ appName: "ad", resources: ["Case.A", "case.a"] }], true],
+  ["an empty bucket instead of no bucket", [{ appName: "ad", resources: [] }], false],
+  ["more than one AD bucket", [
+    { appName: "ad", resources: ["a"] },
+    { appName: "ad", resources: ["b"] },
+  ], false],
+  ["duplicate domain IDs in the bucket", [{ appName: "ad", resources: ["same", "same"] }], false],
+] as const)("validates returned membership projection: %s", async (_name, datas, accepted) => {
+  const value = { ...meta, datas };
+  const result = read(meta.id, { meta: value });
+  if (accepted) await expect(result).resolves.toEqual({ meta: value });
+  else await expect(result).rejects.toMatchObject({ code: "invalid_response" });
+});

@@ -91,3 +91,20 @@ describe("resource group page metadata", () => {
       .rejects.toMatchObject({ code: "result_too_large", status: 422 });
   });
 });
+
+it.each([
+  ["zero buckets", [], true],
+  ["one member bucket", [{ appName: "ad", resources: ["Case.A", "case.a"] }], true],
+  ["an empty bucket instead of no bucket", [{ appName: "ad", resources: [] }], false],
+  ["more than one AD bucket", [
+    { appName: "ad", resources: ["a"] },
+    { appName: "ad", resources: ["b"] },
+  ], false],
+  ["duplicate domain IDs in the bucket", [{ appName: "ad", resources: ["same", "same"] }], false],
+] as const)("validates returned membership projection: %s", async (_name, datas, accepted) => {
+  const value = { ...envelope, metas: [{ ...group, datas }] };
+  vi.stubGlobal("fetch", async () => Response.json(value));
+  const result = readResourceGroupList(query, new AbortController().signal);
+  if (accepted) await expect(result).resolves.toEqual(value);
+  else await expect(result).rejects.toMatchObject({ code: "invalid_response" });
+});
