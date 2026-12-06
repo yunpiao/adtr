@@ -45,7 +45,7 @@ const disk: StorageItem = {
   usedBytes: "1801439850948198",
   freeBytes: "7205759403792795",
   reservedBytes: "0",
-  percent: 20,
+  percent: (1801439850948198 / Number(9007199254740993n)) * 100,
   alarmPercent: 85,
   revision: 0,
   alarmExceeded: false,

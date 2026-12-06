@@ -37,9 +37,9 @@ describe("system storage alarm reads", () => {
     Object.assign(v.storage[0], { availability: "unavailable", percent: null });
   const cases: [string, (v: Fixture) => void, boolean][] = [
     ["equal threshold is exceeded", () => {}, true],
-    ["above threshold is exceeded", v => { v.storage[0].percent = 99; }, true],
+    ["above threshold is exceeded", v => { Object.assign(v.storage[0], { usedBytes: "99", freeBytes: "1", percent: 99 }); }, true],
     ["below threshold is not exceeded", v => {
-      Object.assign(v.storage[0], { percent: 84.99, alarmExceeded: false });
+      Object.assign(v.storage[0], { totalBytes: "10000", usedBytes: "8499", freeBytes: "1501", percent: 84.99, alarmExceeded: false });
     }, true],
     ["unavailable view has no alarm decision even with a measured row", v => {
       Object.assign(v, { availability: "unavailable", stale: true });
@@ -50,7 +50,7 @@ describe("system storage alarm reads", () => {
       v.storage[0].alarmExceeded = null;
     }, true],
     ["rejects false at threshold", v => { v.storage[0].alarmExceeded = false; }, false],
-    ["rejects true below threshold", v => { v.storage[0].percent = 84; }, false],
+    ["rejects true below threshold", v => { Object.assign(v.storage[0], { usedBytes: "84", freeBytes: "16", percent: 84 }); }, false],
     ["rejects null on an available measurement", v => { v.storage[0].alarmExceeded = null; }, false],
     ["rejects a decision when the view is warming up", v => { v.availability = "warming_up"; }, false],
     ["rejects a decision on an unavailable metric", unavailableMetric, false],

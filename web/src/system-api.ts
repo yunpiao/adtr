@@ -168,18 +168,33 @@ const measured = (v: unknown): v is PercentMetric & Record<string, unknown> =>
   meta(v) &&
   percent(v.percent) &&
   (v.availability !== "available" ? v.percent === null : v.percent !== null);
-const storage = (v: unknown): v is StorageMetric =>
-  measured(v) &&
-  ["id", "mount", "fs"].every((k) => typeof v[k] === "string") &&
-  ["totalBytes", "usedBytes", "freeBytes", "reservedBytes"].every((k) =>
-    bytes(v[k]),
-  );
-// Container pressure can exceed 100% during limit changes; do not clamp it.
-const containerPercent = (v: unknown) => v === null || number(v);
 const uint64Bytes = (v: unknown): v is string =>
   typeof v === "string" &&
   /^(0|[1-9][0-9]{0,19})$/.test(v) &&
   BigInt(v) <= 18446744073709551615n;
+const storage = (v: unknown): v is StorageMetric => {
+  if (!measured(v) ||
+      !["id", "mount", "fs"].every((k) => typeof v[k] === "string"))
+    return false;
+  const { totalBytes, usedBytes, freeBytes, reservedBytes } = v;
+  if (v.availability !== "available")
+    return [totalBytes, usedBytes, freeBytes, reservedBytes].every(bytes);
+  if (
+    !uint64Bytes(totalBytes) || !uint64Bytes(usedBytes) ||
+    !uint64Bytes(freeBytes) || !uint64Bytes(reservedBytes)
+  )
+    return false;
+  // statfs partitions total into used, available to this process, and
+  // reserved. Preserve all decimal bits until the sampler's float64 ratio.
+  const used = BigInt(usedBytes), usable = used + BigInt(freeBytes);
+  return (
+    usable > 0n &&
+    BigInt(totalBytes) === usable + BigInt(reservedBytes) &&
+    v.percent === (Number(used) / Number(usable)) * 100
+  );
+};
+// Container pressure can exceed 100% during limit changes; do not clamp it.
+const containerPercent = (v: unknown) => v === null || number(v);
 const sourceIdentity = (v: unknown) =>
   v === undefined || (typeof v === "string" && /^[a-f0-9]{64}$/.test(v));
 export function validContainerMemory(v: unknown): v is ContainerMemoryMetric {
