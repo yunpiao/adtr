@@ -202,6 +202,22 @@ function validTaskReadTimes(task: Task): boolean {
       validTaskReadTimestamp(task.nextAttemptAt))
   );
 }
+// ListTx orders by created_at DESC. Only check that primary sort key:
+// equal instants may be ordered by the database's task ID collation.
+function taskListCreatedOrder(tasks: Task[]): boolean {
+  let previous: bigint | undefined;
+  for (const { createdAt } of tasks) {
+    // validTaskReadTimes already checked every timestamp. Parse the whole
+    // second with its offset and add the fraction without rounding to ms.
+    const zoneStart = createdAt.endsWith("Z") ? createdAt.length - 1 : createdAt.length - 6;
+    const second = Date.parse(createdAt.slice(0, 19) + createdAt.slice(zoneStart));
+    const ns = BigInt(createdAt.slice(20, zoneStart).padEnd(9, "0"));
+    const instant = BigInt(second) * 1_000_000n + ns;
+    if (previous !== undefined && instant > previous) return false;
+    previous = instant;
+  }
+  return true;
+}
 function assertTask(value: unknown): asserts value is Task {
   if (!validTask(value)) throw new ApiError("invalid_response");
 }
@@ -339,7 +355,8 @@ export const taskAPI = {
     if (
       totalPage !== Math.ceil(total / pageSize) ||
       list.exhausted !== ((pageIdx - 1) * pageSize + list.tasks.length >= total) ||
-      new Set(list.tasks.map((task) => task.taskUUID)).size !== list.tasks.length
+      new Set(list.tasks.map((task) => task.taskUUID)).size !== list.tasks.length ||
+      !taskListCreatedOrder(list.tasks)
     )
       throw new ApiError("invalid_response");
     return list;
