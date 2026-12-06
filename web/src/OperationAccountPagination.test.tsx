@@ -92,7 +92,7 @@ describe.each(["list", "domains"] as const)(
       ["", 1, 20, 0],
       [
         kind === "list"
-          ? "filterKeyword=synthetic&filterDomain=a.invalid&filterDomain=b.invalid"
+          ? "filterKeyword=synthetic&filterDomain=synthetic-0.invalid&filterDomain=b.invalid"
           : "filterKeyword=synthetic",
         1,
         20,

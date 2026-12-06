@@ -320,11 +320,22 @@ export const operationAccountAPI = {
       undefined,
       actor,
     );
+    // The server applies an exact canonical-domain filter, independently of
+    // keyword matching and pagination count drift.
+    const requestedDomains = new Set(
+      new URLSearchParams(query).getAll("filterDomain").map((domain) =>
+        domain
+          .replace(/[A-Z]/gu, (letter) => letter.toLowerCase())
+          .replace(/\.$/u, ""),
+      ),
+    );
     if (
       !object(data) ||
       !exact(data, ["page", "List", "exhausted"]) ||
       !Array.isArray(data.List) ||
       !data.List.every(validOperationAccount) ||
+      (requestedDomains.size > 0 &&
+        !data.List.every((row) => requestedDomains.has(row.domain))) ||
       new Set(data.List.map((v) => v.accountId)).size !== data.List.length ||
       !validPage(data.page, data.List.length, data.exhausted, query)
     )
