@@ -2,6 +2,7 @@ import { ApiError } from "./api";
 import { accessMessages, type PageInfo, type Proof } from "./access-api";
 import { validTask, type Task } from "./task-api";
 import {
+  exportDownloadPath,
   exportFilename,
   historyQuery,
   parseHistory,
@@ -511,12 +512,16 @@ export const auditAPI = {
       v.task.taskUUID !== taskUUID ||
       v.task.taskName !== "audit.export" ||
       typeof v.downloadReady !== "boolean" ||
-      (v.rowCount !== undefined && !integer(v.rowCount, 0, 100000)) ||
-      ((v.snapshotAt !== undefined || v.downloadReady) &&
-        !validUTC(v.snapshotAt)) ||
-      (v.downloadPath !== undefined && typeof v.downloadPath !== "string") ||
-      (v.downloadReady &&
-        (v.task.state !== "succeeded" || !integer(v.rowCount, 0, 100000)))
+      v.downloadReady !== (v.task.state === "succeeded") ||
+      (v.downloadReady
+        ? !integer(v.rowCount, 0, 100000) ||
+          !validUTC(v.snapshotAt) ||
+          // The action derives its route from the requested task, never this
+          // hint. If supplied, the hint must agree with that same task.
+          (Object.hasOwn(v, "downloadPath") &&
+            v.downloadPath !== exportDownloadPath(taskUUID))
+        : ["rowCount", "snapshotAt", "downloadPath"].some((key) =>
+            Object.hasOwn(v, key)))
     )
       throw new ApiError("invalid_response");
     return v as unknown as ExportDetail;

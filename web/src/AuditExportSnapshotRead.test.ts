@@ -27,11 +27,25 @@ const task = {
 const valid = "2024-02-29T00:00:00.000000001Z";
 const detail = { task, downloadReady: true, rowCount: 0, snapshotAt: valid };
 const actor = { headers: { "X-ADTR-User-ID": "1" } };
+const path = `/api/audit/exports/download?taskUUID=${taskUUID}`;
+const notReady = {
+  task: { ...task, state: "running", sourceState: "RUNNING" },
+  downloadReady: false,
+};
 
 afterEach(() => vi.unstubAllGlobals());
 
 it.each([
   ["ready snapshot", detail, true],
+  ["ready canonical path", { ...detail, downloadPath: path }, true],
+  ["ready wrong task path", { ...detail, downloadPath: path.replace(/11$/, "12") }, false],
+  ["ready unrelated path", { ...detail, downloadPath: "https://example.invalid/book.xlsx" }, false],
+  ["ready extra query", { ...detail, downloadPath: path + "&unused=1" }, false],
+  ["not ready with a row count", { ...notReady, rowCount: 0 }, false],
+  ["not ready with a timestamp", { ...notReady, snapshotAt: valid }, false],
+  ["not ready with a download path", { ...notReady, downloadPath: path }, false],
+  ["not ready with successful task", { task, downloadReady: false }, false],
+  ["running task without artifact metadata", notReady, true],
   ["older accepted timestamp precision", { ...detail, snapshotAt: "2024-02-29T00:00:00Z" }, true],
   ["pending metadata omitted", {
     task: { ...task, state: "queued", sourceState: "PENDING", progress: 0 },
