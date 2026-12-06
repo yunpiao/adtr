@@ -62,3 +62,18 @@ it("preserves HTTP 403 denial", async () => {
     code: "forbidden", status: 403,
   });
 });
+
+it.each(["queued", "running", "retry_wait", "cancel_requested"])(
+  "rejects completion evidence on a nonterminal %s detail",
+  async (state) => {
+    const value = { task: { ...task(), state, terminalAt: now }, events: [] };
+    await expect(read(value)).rejects.toMatchObject({ code: "invalid_response" });
+  },
+);
+
+it("keeps a terminal legacy row whose completion time could not be backfilled", async () => {
+  const row = task();
+  delete row.nextAttemptAt;
+  const value = { task: { ...row, state: "dead_letter", terminalAt: null }, events: [] };
+  await expect(read(value)).resolves.toEqual(value);
+});

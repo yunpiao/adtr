@@ -78,3 +78,14 @@ describe("task list timestamp read", () => {
     });
   });
 });
+
+it("rejects a later nonterminal row with completion evidence", async () => {
+  const later: Task = { ...row, taskUUID: "later", state: "running", terminalAt: row.updatedAt };
+  await expect(request(page([row, later]))).rejects.toMatchObject({ code: "invalid_response" });
+});
+
+it("keeps a legacy terminal row without a backfillable completion time", async () => {
+  const legacy: Task = { ...row, taskUUID: "legacy", state: "cancelled" };
+  const value = page([row, legacy]);
+  await expect(request(value)).resolves.toEqual(value);
+});

@@ -194,7 +194,10 @@ function validTaskReadTimes(task: Task): boolean {
   return (
     validTaskReadTimestamp(task.createdAt) &&
     validTaskReadTimestamp(task.updatedAt) &&
-    (task.terminalAt === null || validTaskReadTimestamp(task.terminalAt)) &&
+    // Older terminal rows may lack backfillable evidence. A nonterminal
+    // state never has a terminal timestamp in the same task row.
+    (task.terminalAt === null ||
+      (terminal(task.state) && validTaskReadTimestamp(task.terminalAt))) &&
     (task.nextAttemptAt === undefined ||
       validTaskReadTimestamp(task.nextAttemptAt))
   );
