@@ -584,7 +584,9 @@ const validHealth = (v: unknown): v is SystemHealth =>
       (c.status !== "failure" || c.availability === "unavailable") &&
       (c.reason === undefined || typeof c.reason === "string") &&
       nullableDiagnosticTime(c.lastActivityAt) &&
-      nullableDiagnosticTime(c.lastSuccessAt),
+      nullableDiagnosticTime(c.lastSuccessAt) &&
+      // Recording a successful cycle stores one timestamp in both columns.
+      (c.status !== "success" || sameObservation(c.lastActivityAt, c.lastSuccessAt)),
   ) &&
   new Set(v.worker.cycles.map((c) => c.workerId)).size <= 32 &&
   new Set(v.worker.cycles.map((c) => JSON.stringify([c.workerId, c.cycle])))
