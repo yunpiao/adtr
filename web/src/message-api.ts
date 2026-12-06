@@ -357,7 +357,10 @@ export const messageAPI = {
   ): Promise<MessageLocation> {
     if (!messageID(snapshot.resultId) || !messageID(id))
       throw new ApiError("invalid_message_id");
-    const { resultId, limit, total } = snapshot;
+    const { resultId, limit, total, offset, items } = snapshot;
+    // Page and Locate use the same frozen result membership and order.
+    const rowCount = items.length;
+    const rowIndex = items.findIndex((row) => row.messageId === id);
     const params = new URLSearchParams({
       resultId,
       messageId: id,
@@ -372,8 +375,11 @@ export const messageAPI = {
       (value.found
         ? !integer(value.index, 0, total - 1) ||
           value.page !==
-            Math.floor((value.index as number) / limit) + 1
-        : value.index !== -1 || value.page !== 0)
+            Math.floor((value.index as number) / limit) + 1 ||
+          (rowIndex >= 0
+            ? value.index !== offset + rowIndex
+            : value.index >= offset && value.index - offset < rowCount)
+        : value.index !== -1 || value.page !== 0 || rowIndex >= 0)
     )
       return fail();
     return value as unknown as MessageLocation;

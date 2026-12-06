@@ -80,3 +80,66 @@ it("rejects a location that only matches a later result identity", async () => {
   wire.reply({ resultId: "r2", found: true, index: 0, page: 1 });
   await expect(promise).rejects.toMatchObject({ code: "invalid_response" });
 });
+
+const laterWindow = (): MessageSnapshot => {
+  const first = snapshot();
+  return {
+    ...first,
+    offset: 20, total: 24,
+    counts: { all: 24, read: 0, unread: 24 },
+    items: Array.from({ length: 4 }, (_, i) => ({
+      ...first.items[0], messageId: "visible-" + i,
+    })),
+  };
+};
+const foundAt = (index: number) => ({
+  resultId: "r1", found: true, index, page: Math.floor(index / 20) + 1,
+});
+const missing = { resultId: "r1", found: false, index: -1, page: 0 };
+
+it("preserves exact visible positions, unseen hits, and unseen misses", async () => {
+  for (const [id, value] of [
+    ["visible-2", foundAt(22)],
+    ["unseen", foundAt(19)],
+    ["unseen", missing],
+  ] as const) {
+    const wire = hold();
+    const call = messageAPI.locate(laterWindow(), id, new AbortController().signal);
+    wire.reply(value);
+    await expect(call).resolves.toEqual(value);
+    expect(wire.fetcher).toHaveBeenCalledTimes(1);
+  }
+});
+
+it("rejects a hit or miss that contradicts already rendered snapshot rows", async () => {
+  for (const [id, value] of [
+    ["visible-2", foundAt(21)],
+    ["visible-2", foundAt(19)],
+    ["visible-2", missing],
+    ["unseen", foundAt(20)],
+    ["unseen", foundAt(23)],
+  ] as const) {
+    const wire = hold();
+    const call = messageAPI.locate(laterWindow(), id, new AbortController().signal);
+    wire.reply(value);
+    await expect(call).rejects.toMatchObject({ code: "invalid_response" });
+  }
+});
+
+it("keeps the known position after the caller replaces the visible page", async () => {
+  const sent = laterWindow(), wire = hold();
+  const call = messageAPI.locate(sent, "visible-2", new AbortController().signal);
+  sent.items[2].messageId = "other";
+  sent.items[3].messageId = "visible-2";
+  sent.offset = 0;
+  wire.reply(foundAt(22));
+  await expect(call).resolves.toEqual(foundAt(22));
+});
+
+it("does not accept a hit that only matches caller edits after fetch", async () => {
+  const sent = laterWindow(), wire = hold();
+  const call = messageAPI.locate(sent, "unseen", new AbortController().signal);
+  sent.items[0].messageId = "unseen";
+  wire.reply(foundAt(20));
+  await expect(call).rejects.toMatchObject({ code: "invalid_response" });
+});
