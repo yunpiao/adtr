@@ -420,6 +420,19 @@ export function parseSources(v: unknown): LogSources {
       report.evidence !== "incomplete_process_observation"
     )
       return fail();
+    // The Go reader requires an accepted event. Both the reader and the
+    // stored constraint cap terminal outcomes at accepted events.
+    const { accepted, acknowledged, unacknowledged, abandoned } = report;
+    if (
+      !integer(accepted, 1) ||
+      !integer(acknowledged, 0) ||
+      !integer(unacknowledged, 0) ||
+      !integer(abandoned, 0) ||
+      acknowledged > accepted ||
+      unacknowledged > accepted - acknowledged ||
+      abandoned > accepted - acknowledged - unacknowledged
+    )
+      return fail();
     const reportedTime = time(report.reportedAt);
     if (
       previousTime !== null &&
