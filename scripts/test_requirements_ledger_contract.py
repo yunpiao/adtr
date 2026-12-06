@@ -437,3 +437,34 @@ class RequirementsLedgerContract(unittest.TestCase):
 
         self.assert_rejected(numeric_flag, "inconsistent acceptance status")
         self.assert_rejected(boolean_count, "inconsistent total product acceptance")
+
+    def test_evidence_notes_require_unicode_scalars(self):
+        for field, message in (
+            ("verified", "invalid verified evidence"),
+            ("remaining", "invalid remaining gates"),
+        ):
+            for note in ("done " + chr(0xD800), "done " + chr(0xDFFF)):
+                for optimized in (False, True):
+                    with self.subTest(field=field, note=repr(note), optimized=optimized):
+                        ledger = json.loads(CATALOG.read_bytes())
+                        feature = next(f for f in ledger["features"] if f["status"] == "implemented_verified_slice")
+                        feature["evidence"][field] = [note]
+                        raw = json.dumps(ledger, ensure_ascii=True).encode("ascii")
+                        result = self.run_checker(raw=raw, optimized=optimized)
+                        self.assertEqual(result.returncode, 1)
+                        self.assertEqual(result.stdout, "")
+                        self.assertEqual(result.stderr, f"Requirements: {feature['id']}: {message}\n")
+
+    def test_evidence_notes_keep_valid_unicode_and_punctuation(self):
+        ledger = json.loads(CATALOG.read_bytes())
+        feature = next(f for f in ledger["features"] if f["status"] == "implemented_verified_slice")
+        feature["evidence"]["verified"] = ["已核对 🔍 Caffè", " preserves\tline\n spacing "]
+        feature["evidence"]["remaining"] = ["保留 验收 e\u0301"]
+        for ascii_only in (False, True):
+            raw = json.dumps(ledger, ensure_ascii=ascii_only).encode("utf-8")
+            for optimized in (False, True):
+                with self.subTest(ascii_only=ascii_only, optimized=optimized):
+                    result = self.run_checker(raw=raw, optimized=optimized)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout, SUCCESS)
+                    self.assertEqual(result.stderr, "")

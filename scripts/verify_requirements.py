@@ -30,7 +30,12 @@ def matches(pattern, value):
 
 
 def clean_notes(value):
-    return isinstance(value, list) and all(isinstance(note, str) and note.strip() for note in value)
+    # JSON escapes can decode to isolated surrogates even when the file is
+    # valid UTF-8. Evidence must remain readable as Unicode text.
+    return isinstance(value, list) and all(
+        isinstance(note, str) and note.strip() and not re.search(r"[\ud800-\udfff]", note)
+        for note in value
+    )
 
 
 def canonical_sha256(value, context):
