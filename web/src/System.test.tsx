@@ -24,6 +24,7 @@ import {
   type Current,
   type HistoryInput,
   type StorageItem,
+  type SystemInfo,
 } from "./system-api";
 
 const now = "2026-10-07T08:00:00Z",
@@ -83,11 +84,15 @@ const storage = (item = disk) => ({
   observedAt: now,
   checkedAt: now,
 });
-const info = () => ({
+const unknownSummary: SystemInfo["status"] = {
+  memoryUsagePercent: null, cpuUsagePercent: null, diskUsagePercent: null,
+  bootTime: null, LoadAverage: null,
+};
+const info = (): SystemInfo => ({
   status: {
     memoryUsagePercent: 20,
     cpuUsagePercent: 4,
-    diskUsagePercent: 20,
+    diskUsagePercent: disk.percent,
     bootTime: 123,
     LoadAverage: { one: 1, five: 2, fifteen: 3 },
   },
@@ -729,10 +734,12 @@ describe("system health contract", () => {
     const unavailable = {
       ...full,
       status: { ...full.status, LoadAverage: null },
+      current: { ...full.current, snapshot: { ...full.current.snapshot!, load: { ...meta, availability: "unavailable", values: null } } },
     };
     const measured = {
       ...full,
       status: { ...full.status, LoadAverage: { one: 0, five: 0.25, fifteen: 101 } },
+      current: { ...full.current, snapshot: { ...full.current.snapshot!, load: { ...meta, values: { one: 0, five: 0.25, fifteen: 101 } } } },
       version: {
         ...full.version,
         engineVersionTimestamp: 0,
@@ -945,6 +952,7 @@ describe("system health interface", () => {
   it("shows unavailable CPU without zero and labels stale measurements", async () => {
     const value = info();
     value.current.stale = true;
+    value.status = { ...unknownSummary };
     value.current.snapshot!.cpu = {
       ...meta,
       percent: null,
@@ -2280,7 +2288,10 @@ describe("container memory contract and interface", () => {
           limitBytes: null,
           percent: null,
         });
-      if (state === "stale") value.current.stale = true;
+      if (state === "stale") {
+        value.current.stale = true;
+        value.status = { ...unknownSummary };
+      }
       override = (url) =>
         url === "/api/system/info" ? response(value) : undefined;
       await start();
@@ -2474,6 +2485,7 @@ describe("container observation trust and boundaries", () => {
     value.current.availability = "unavailable";
     value.current.stale = false;
     value.current.reason = "clock_skew";
+    value.status = { ...unknownSummary };
     override = (url) =>
       url === "/api/system/info" ? response(value) : undefined;
     await start();

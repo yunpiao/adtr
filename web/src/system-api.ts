@@ -469,6 +469,30 @@ const nullableLoadAverages = (v: unknown): boolean =>
   (object(v) && number(v.one) && number(v.five) && number(v.fifteen));
 const nullableVersionTimestamp = (v: unknown): boolean =>
   v === null || integer(v, Number.MIN_SAFE_INTEGER);
+// The compatibility summary is a projection of this same fresh snapshot,
+// not an independent measurement. Stale/unavailable evidence stays in current.
+function validInfoSummary(status: Record<string, unknown>, current: Current) {
+  const snapshot = !current.stale && current.availability === "available"
+    ? current.snapshot
+    : null;
+  let diskPercent: number | null = null;
+  for (const disk of snapshot?.storage ?? []) {
+    if (disk.id === "runtime-root") diskPercent = disk.percent;
+  }
+  const load = snapshot?.load.values ?? null;
+  return (
+    status.memoryUsagePercent === (snapshot?.memory.percent ?? null) &&
+    status.cpuUsagePercent === (snapshot?.cpu.percent ?? null) &&
+    status.diskUsagePercent === diskPercent &&
+    status.bootTime === (snapshot?.uptime.seconds ?? null) &&
+    (load === null
+      ? status.LoadAverage === null
+      : object(status.LoadAverage) &&
+        status.LoadAverage.one === load.one &&
+        status.LoadAverage.five === load.five &&
+        status.LoadAverage.fifteen === load.fifteen)
+  );
+}
 const validInfo = (v: unknown): v is SystemInfo =>
   object(v) &&
   object(v.status) &&
@@ -497,6 +521,7 @@ const validInfo = (v: unknown): v is SystemInfo =>
   nullableString(v.upgrade.upgradeMajorVersion) &&
   date(v.systemCurrentTime) &&
   validCurrent(v.current) &&
+  validInfoSummary(v.status, v.current) &&
   object(v.capabilities) &&
   Object.values(v.capabilities).every((x) => typeof x === "string");
 // Match os.Hostname with the server's validAccessText guard, not DNS syntax.
