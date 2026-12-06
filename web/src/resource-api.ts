@@ -236,6 +236,8 @@ export async function readResourceGroupList(
   const params = new URLSearchParams(query);
   const pageIndices = params.getAll("pageIdx");
   const pageSizes = params.getAll("pageSize");
+  const sorts = params.getAll("sort");
+  const ascending = sorts[0] === "true";
   const rawPage = pageIndices[0] ?? "1";
   const rawSize = pageSizes[0] ?? "20";
   const pageIdx = Number(rawPage);
@@ -247,6 +249,8 @@ export async function readResourceGroupList(
   if (
     pageIndices.length > 1 ||
     pageSizes.length > 1 ||
+    sorts.length > 1 ||
+    (sorts.length === 1 && !ascending && sorts[0] !== "false") ||
     !/^[+-]?[0-9]+$/u.test(rawPage) ||
     !/^[+-]?[0-9]+$/u.test(rawSize) ||
     pageIdx < 1 ||
@@ -267,6 +271,7 @@ export async function readResourceGroupList(
     throw new ApiError("invalid_response");
 
   const seen = new Set<string>();
+  let previousTime: string | undefined;
   for (const group of result.metas) {
     if (
       typeof group?.id !== "string" ||
@@ -280,6 +285,13 @@ export async function readResourceGroupList(
       !validResourceMembership(group.datas)
     )
       throw new ApiError("invalid_response");
+    // The Go projection is UTC. Normalize fractional width for exact
+    // lexicographic comparison, leaving equal instants in database order.
+    const time = group.createTime.slice(0, 19) +
+      group.createTime.slice(20, -1).padEnd(9, "0");
+    if (previousTime !== undefined && (ascending ? time < previousTime : time > previousTime))
+      throw new ApiError("invalid_response");
+    previousTime = time;
     seen.add(group.id);
   }
   return result;
