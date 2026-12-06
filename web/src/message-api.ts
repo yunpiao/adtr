@@ -322,8 +322,11 @@ export const messageAPI = {
     // Bind both the URL and the post-await checks to this confirmed result.
     const { resultId, limit, total, confirmedAt, expiresAt } = snapshot;
     const counts = { ...snapshot.counts };
-    const previousRows =
-      offset === snapshot.offset ? snapshot.items.map((row) => ({ ...row })) : null;
+    const previousOffset = snapshot.offset;
+    const previousRows = snapshot.items.map((row) => ({ ...row }));
+    const previousPositions = new Map(
+      previousRows.map((row, index) => [row.messageId, index] as const),
+    );
     const sentQuery = query === undefined ? undefined : { ...query };
     const params = new URLSearchParams({
       resultId,
@@ -343,13 +346,20 @@ export const messageAPI = {
       value.counts.unread !== counts.unread ||
       value.counts.read !== counts.read ||
       (sentQuery !== undefined && !matchesMessageQuery(value, sentQuery)) ||
-      (previousRows !== null &&
-        value.items.some((row, index) =>
-          Object.entries(row).some(
-            ([key, item]) =>
-              item !== previousRows[index]?.[key as keyof MessageEntry],
-          ),
-        ))
+      value.items.some((row, index) => {
+        // A confirmed result never moves an ID or changes a known position,
+        // even when the new page starts at a different offset.
+        const previousIndex = offset - previousOffset + index;
+        const knownIndex = previousPositions.get(row.messageId);
+        const previousRow = previousRows[previousIndex];
+        return (
+          (knownIndex !== undefined && knownIndex !== previousIndex) ||
+          (previousRow !== undefined &&
+            Object.entries(row).some(
+              ([key, item]) => item !== previousRow[key as keyof MessageEntry],
+            ))
+        );
+      })
     )
       return fail();
     return value;
