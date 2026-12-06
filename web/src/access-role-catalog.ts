@@ -19,6 +19,9 @@ function validRole(value: unknown): value is Role {
     typeof value.created === "string" &&
     typeof value.allowDelete === "boolean" &&
     typeof value.allowEdit === "boolean" &&
+    // These are display hints from one row projection, not authorization.
+    ((value.id !== "platform_admin" && value.id !== "viewer") || !value.allowEdit) &&
+    value.allowDelete === (value.allowEdit && value.userNum === 0) &&
     record(value.dataSrc) &&
     Object.keys(value.dataSrc).length === 0
   );
