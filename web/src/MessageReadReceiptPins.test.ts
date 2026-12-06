@@ -6,7 +6,7 @@ const two = { resultId: "result-b", messageId: "message-b", operationId: "operat
 const receipt = (input: MessageReadInput) => ({
   ...input,
   firstReadAt: "2026-12-05T09:41:00.123456789Z",
-  committedAt: "2026-12-05T09:42:01.012345678Z",
+  committedAt: "2026-12-05T09:41:00.123456789Z",
   progress: { target: 1, processed: 1, newlyRead: 1, alreadyRead: 0, failed: 0, remaining: 0 },
 });
 
@@ -70,4 +70,29 @@ it("keeps the read-operation 404 before projection matching", async () => {
   vi.stubGlobal("fetch", async () => Response.json({ error: "not_found" }, { status: 404 }));
   await expect(messageAPI.readOperation({ ...one }, new AbortController().signal))
     .rejects.toMatchObject({ code: "not_found", status: 404 });
+});
+
+it.each([
+  ["same instant, different precision", "2026-12-05T09:41:00.123Z", "2026-12-05T09:41:00.123000000Z", 1, true],
+  ["one nanosecond apart", "2026-12-05T09:41:00.123456788Z", "2026-12-05T09:41:00.123456789Z", 1, false],
+  ["new read first time later", "2026-12-05T09:42:00Z", "2026-12-05T09:41:00Z", 1, false],
+  ["already read earlier", "2026-12-05T09:40:00Z", "2026-12-05T09:41:00Z", 0, true],
+  ["already read during a clock shift", "2026-12-05T09:42:00Z", "2026-12-05T09:41:00Z", 0, true],
+] as const)("binds newly-read timestamps: %s", async (_name, firstReadAt, committedAt, newlyRead, accepted) => {
+  const base = receipt(one);
+  const value = {
+    ...base,
+    firstReadAt,
+    committedAt,
+    progress: { ...base.progress, newlyRead, alreadyRead: 1 - newlyRead },
+  };
+  vi.stubGlobal("fetch", async () => Response.json(value));
+  const signal = new AbortController().signal;
+  for (const request of [
+    () => messageAPI.markRead(one, "synthetic-csrf", signal),
+    () => messageAPI.readOperation(one, signal),
+  ]) {
+    if (accepted) await expect(request()).resolves.toEqual(value);
+    else await expect(request()).rejects.toMatchObject({ code: "invalid_response" });
+  }
 });

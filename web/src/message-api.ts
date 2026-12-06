@@ -270,7 +270,11 @@ export function validMessageReadReceipt(
     v.progress.remaining === 0 &&
     integer(v.progress.newlyRead, 0, 1) &&
     integer(v.progress.alreadyRead, 0, 1) &&
-    v.progress.newlyRead + v.progress.alreadyRead === 1
+    v.progress.newlyRead + v.progress.alreadyRead === 1 &&
+    // A new read stores the same server instant as the operation receipt.
+    // An existing first-read timestamp comes from a separate operation.
+    (v.progress.newlyRead === 0 ||
+      messageTimeKey(v.firstReadAt) === messageTimeKey(v.committedAt))
   );
 }
 export const messageAPI = {
