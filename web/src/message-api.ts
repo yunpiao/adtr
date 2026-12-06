@@ -177,6 +177,31 @@ export async function messageRequest(
     );
   return value;
 }
+function messagePrecedes(a: MessageEntry, b: MessageEntry, sort: MessageQuery["sort"]) {
+  const before = messageTimeKey(a.occurredAt);
+  const after = messageTimeKey(b.occurredAt);
+  return before === after
+    ? a.messageId < b.messageId
+    : sort === "asc" ? before < after : before > after;
+}
+
+function disjointPageOrder(
+  previousOffset: number,
+  previous: MessageEntry[],
+  next: MessageSnapshot,
+  sort: MessageQuery["sort"],
+): boolean {
+  if (previous.length === 0 || next.items.length === 0) return true;
+  // Each row has a fixed position in the same sorted result. Overlapping
+  // pages already share unchanged rows; disjoint pages must agree at the
+  // facing edges even when positions between them were never loaded.
+  if (previousOffset + previous.length <= next.offset)
+    return messagePrecedes(previous[previous.length - 1], next.items[0], sort);
+  if (next.offset + next.items.length <= previousOffset)
+    return messagePrecedes(next.items[next.items.length - 1], previous[0], sort);
+  return true;
+}
+
 export function matchesMessageQuery(
   value: MessageSnapshot,
   query: MessageQuery,
@@ -200,13 +225,7 @@ export function matchesMessageQuery(
       )
         return false;
       const previous = value.items[index - 1];
-      if (!previous) return true;
-      const prior = messageTimeKey(previous.occurredAt);
-      return prior === time
-        ? previous.messageId < row.messageId
-        : query.sort === "asc"
-          ? prior < time
-          : prior > time;
+      return !previous || messagePrecedes(previous, row, query.sort);
     })
   );
 }
@@ -345,7 +364,9 @@ export const messageAPI = {
       value.counts.all !== counts.all ||
       value.counts.unread !== counts.unread ||
       value.counts.read !== counts.read ||
-      (sentQuery !== undefined && !matchesMessageQuery(value, sentQuery)) ||
+      (sentQuery !== undefined &&
+        (!matchesMessageQuery(value, sentQuery) ||
+          !disjointPageOrder(previousOffset, previousRows, value, sentQuery.sort))) ||
       value.items.some((row, index) => {
         // A confirmed result never moves an ID or changes a known position,
         // even when the new page starts at a different offset.
