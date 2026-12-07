@@ -371,8 +371,8 @@ export async function readAssociatedResourceRoles(
         /^[A-Za-z0-9_-]{24}$/.test(role.id)
       ) ||
       seen.has(role.id) ||
-      typeof role.name !== "string" ||
-      typeof role.mark !== "string"
+      !validResourceProjectedText(role.name, 1, 50) ||
+      !validResourceProjectedText(role.mark, 0, 150)
     )
       throw new ApiError("invalid_response");
     seen.add(role.id);
