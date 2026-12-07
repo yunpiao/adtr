@@ -304,6 +304,18 @@ function matchesPageValue(
     ? actual === fallback
     : sent.length === 1 && sent[0] === String(actual);
 }
+// CreateTm is already validated as a UTC timestamp. Pad to nanoseconds
+// to compare the SQL primary sort key without rounding or rewriting rows.
+function auditTimeOrder(rows: AuditRow[], ascending: boolean): boolean {
+  let previous: string | undefined;
+  for (const { CreateTm } of rows) {
+    const key = CreateTm.slice(0, 19) + CreateTm.slice(20, -1).padEnd(9, "0");
+    if (previous !== undefined && (ascending ? key < previous : key > previous))
+      return false;
+    previous = key;
+  }
+  return true;
+}
 export const auditAPI = {
   async history(
     query: ExportHistoryQuery,
@@ -350,6 +362,13 @@ export const auditAPI = {
       !Array.isArray(v.List) ||
       !v.List.every(validAuditRow) ||
       typeof v.exhausted !== "boolean"
+    )
+      throw new ApiError("invalid_response");
+    const sort = params.getAll("createSort");
+    if (
+      sort.length > 1 ||
+      (sort.length === 1 && sort[0] !== "1" && sort[0] !== "-1") ||
+      !auditTimeOrder(v.List, sort[0] === "1")
     )
       throw new ApiError("invalid_response");
     const { pageIdx, pageSize, total, totalPage } = v.page;
