@@ -335,6 +335,9 @@ export const taskAPI = {
     const taskName = params.get("taskName");
     const domainId = params.get("domainId");
     const state = params.get("state");
+    // Even an empty successful page must use a supported state filter.
+    if (state !== null && !taskStates.includes(state as TaskState))
+      throw new ApiError("invalid_response");
     const visibility = params.get("visibility");
     // List visibility is projected by a later SQL statement. A concurrent
     // archive/restore can change that flag after the list rows were selected.
