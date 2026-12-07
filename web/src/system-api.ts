@@ -240,7 +240,8 @@ function validKernelMemory(v: unknown): v is MemoryMetric {
   if (!measured(v)) return false;
   const { totalBytes, usedBytes, availableBytes } = v;
   if (v.availability !== "available")
-    return [totalBytes, usedBytes, availableBytes].every(bytes);
+    // The sampler leaves every kernel memory counter null if it has no sample.
+    return totalBytes === null && usedBytes === null && availableBytes === null;
   if (!uint64Bytes(totalBytes) || !uint64Bytes(usedBytes) || !uint64Bytes(availableBytes))
     return false;
   const total = BigInt(totalBytes), used = BigInt(usedBytes);
