@@ -271,7 +271,9 @@ const validSnapshot = (v: unknown): v is Snapshot =>
       sameObservation(v.containerMemory.observedAt, v.observedAt))) &&
   validKernelMemory(v.memory) &&
   meta(v.uptime) &&
-  (v.uptime.seconds === null || integer(v.uptime.seconds)) &&
+  (v.uptime.availability === "available"
+    ? integer(v.uptime.seconds)
+    : v.uptime.seconds === null) &&
   validKernelLoad(v.load) &&
   Array.isArray(v.storage) &&
   v.storage.every(storage);
