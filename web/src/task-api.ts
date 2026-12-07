@@ -308,6 +308,10 @@ function validTaskTimeline(value: unknown): value is TaskEvent[] {
   }
   return true;
 }
+// Both GET handlers only accept these explicit visibility values.
+function validTaskVisibilityQuery(value: string): boolean {
+  return value === "active" || value === "archived" || value === "all";
+}
 export const taskAPI = {
   async list(query: string, signal: AbortSignal): Promise<TaskList> {
     const data = await taskTransport(`?${query}`, signal);
@@ -326,6 +330,11 @@ export const taskAPI = {
     const taskName = params.get("taskName");
     const domainId = params.get("domainId");
     const state = params.get("state");
+    const visibility = params.get("visibility");
+    // List visibility is projected by a later SQL statement. A concurrent
+    // archive/restore can change that flag after the list rows were selected.
+    if (visibility !== null && !validTaskVisibilityQuery(visibility))
+      throw new ApiError("invalid_response");
     if (
       !object(data) ||
       !object(data.page) ||
@@ -392,7 +401,7 @@ export const taskAPI = {
       `/detail?${new URLSearchParams({ taskUUID: id, ...(visibility !== "active" ? { visibility } : {}) })}`,
       signal,
     );
-    if (!object(data) || !validTaskTimeline(data.events))
+    if (!validTaskVisibilityQuery(visibility) || !object(data) || !validTaskTimeline(data.events))
       throw new ApiError("invalid_response");
     assertTask(data.task);
     if (
