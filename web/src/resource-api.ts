@@ -228,6 +228,19 @@ function validResourceMembership(value: unknown): value is ResourceData[] {
   );
 }
 
+// Group text comes directly from PostgreSQL. Use the encoding-independent
+// character bound for name (the database enforces the stricter octet bound).
+function validResourceProjectedText(value: unknown, min: number, max: number): boolean {
+  if (typeof value !== "string") return false;
+  let length = 0;
+  for (const character of value) {
+    const cp = character.codePointAt(0)!;
+    if (cp === 0 || (cp >= 0xd800 && cp <= 0xdfff) || ++length > max)
+      return false;
+  }
+  return length >= min;
+}
+
 export async function readResourceGroupList(
   query: string,
   signal: AbortSignal,
@@ -277,8 +290,8 @@ export async function readResourceGroupList(
       typeof group?.id !== "string" ||
       !group.id ||
       seen.has(group.id) ||
-      typeof group.name !== "string" ||
-      typeof group.mark !== "string" ||
+      !validResourceProjectedText(group.name, 1, 256) ||
+      !validResourceProjectedText(group.mark, 0, 500) ||
       !validResourceCreatedTime(group.createTime) ||
       !Number.isSafeInteger(group.applyRoleCount) ||
       group.applyRoleCount < 0 ||
@@ -305,8 +318,8 @@ export async function readResourceGroupDetail(id: string, signal: AbortSignal) {
   const meta = result?.meta;
   if (
     meta?.id !== id ||
-    typeof meta.name !== "string" ||
-    typeof meta.mark !== "string" ||
+    !validResourceProjectedText(meta.name, 1, 256) ||
+    !validResourceProjectedText(meta.mark, 0, 500) ||
     !Number.isSafeInteger(meta.applyRoleCount) ||
     meta.applyRoleCount < 0 ||
     !validResourceCreatedTime(meta.createTime) ||
