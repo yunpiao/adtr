@@ -279,7 +279,10 @@ const validSnapshot = (v: unknown): v is Snapshot =>
     : v.uptime.seconds === null) &&
   validKernelLoad(v.load) &&
   Array.isArray(v.storage) &&
-  v.storage.every(storage);
+  // The sampler limits configured targets and persistence rejects duplicate IDs.
+  v.storage.length <= 32 &&
+  v.storage.every(storage) &&
+  new Set(v.storage.map((item) => item.id)).size === v.storage.length;
 export const validCurrent = (v: unknown): v is Current =>
   object(v) &&
   v.instance === "local-api" &&
