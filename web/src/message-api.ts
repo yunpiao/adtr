@@ -202,6 +202,26 @@ function disjointPageOrder(
   return true;
 }
 
+function withinKnownMessageCounts(
+  previousOffset: number,
+  previousRows: MessageEntry[],
+  next: MessageSnapshot,
+): boolean {
+  let read = 0, unread = 0;
+  const add = (row: MessageEntry) => {
+    if (row.read) read++;
+    else unread++;
+  };
+  for (const row of previousRows) add(row);
+  const delta = next.offset - previousOffset;
+  for (const [index, row] of next.items.entries()) {
+    const relative = delta + index;
+    if (relative < 0 || relative >= previousRows.length) add(row);
+  }
+  // Counts cover the immutable base, including rows outside either page.
+  return read <= next.counts.read && unread <= next.counts.unread;
+}
+
 export function matchesMessageQuery(
   value: MessageSnapshot,
   query: MessageQuery,
@@ -364,6 +384,7 @@ export const messageAPI = {
       value.counts.all !== counts.all ||
       value.counts.unread !== counts.unread ||
       value.counts.read !== counts.read ||
+      !withinKnownMessageCounts(previousOffset, previousRows, value) ||
       (sentQuery !== undefined &&
         (!matchesMessageQuery(value, sentQuery) ||
           !disjointPageOrder(previousOffset, previousRows, value, sentQuery.sort))) ||
