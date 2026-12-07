@@ -307,6 +307,17 @@ async function mutate(
     return invalid();
   return data;
 }
+function inAccountCreationOrder(rows: OperationAccount[]): boolean {
+  let previous: string | null = null;
+  for (const row of rows) {
+    // ListTx sorts by created_at first. Keep database collation for ID ties.
+    const created = utcOrder(row.createdAt);
+    if (created === null || (previous !== null && created > previous))
+      return false;
+    previous = created;
+  }
+  return true;
+}
 export const operationAccountAPI = {
   async list(
     query: string,
@@ -334,6 +345,7 @@ export const operationAccountAPI = {
       !exact(data, ["page", "List", "exhausted"]) ||
       !Array.isArray(data.List) ||
       !data.List.every(validOperationAccount) ||
+      !inAccountCreationOrder(data.List) ||
       (requestedDomains.size > 0 &&
         !data.List.every((row) => requestedDomains.has(row.domain))) ||
       new Set(data.List.map((v) => v.accountId)).size !== data.List.length ||
