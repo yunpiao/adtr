@@ -333,6 +333,9 @@ export const taskAPI = {
         throw new ApiError("invalid_response");
     }
     const taskName = params.get("taskName");
+    // The list handler bounds the decoded name in UTF-8 bytes, not code units.
+    if (taskName !== null && new TextEncoder().encode(taskName).length > 64)
+      throw new ApiError("invalid_response");
     const domainId = params.get("domainId");
     // Go's resource IDs allow only 1–128 ASCII identifier characters.
     if (domainId !== null && (domainId.length > 128 || /[^A-Za-z0-9_.-]/u.test(domainId)))
