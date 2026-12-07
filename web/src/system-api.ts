@@ -148,8 +148,6 @@ const integer = (
 const number = (v: unknown): v is number =>
   typeof v === "number" && Number.isFinite(v) && v >= 0;
 const percent = (v: unknown) => v === null || (number(v) && v <= 100);
-const bytes = (v: unknown) =>
-  v === null || (typeof v === "string" && /^(0|[1-9][0-9]*)$/.test(v));
 const date = (v: unknown): v is string =>
   typeof v === "string" && Number.isFinite(Date.parse(v));
 const nullableDate = (v: unknown) => v === null || date(v);
@@ -178,7 +176,10 @@ const storage = (v: unknown): v is StorageMetric => {
     return false;
   const { totalBytes, usedBytes, freeBytes, reservedBytes } = v;
   if (v.availability !== "available")
-    return [totalBytes, usedBytes, freeBytes, reservedBytes].every(bytes);
+    // Persistence allows non-null historical counters, but parses them as uint64.
+    return [totalBytes, usedBytes, freeBytes, reservedBytes].every(
+      (value) => value === null || uint64Bytes(value),
+    );
   if (
     !uint64Bytes(totalBytes) || !uint64Bytes(usedBytes) ||
     !uint64Bytes(freeBytes) || !uint64Bytes(reservedBytes)
