@@ -356,8 +356,12 @@ export const auditAPI = {
     // ListTx computes both navigation fields from the same matched count.
     const effectiveSize = pageSize === -1 ? 1001 : pageSize;
     const expectedPages = Math.ceil(total / effectiveSize);
+    // The count and the limited SELECT share a materialized result. The
+    // returned page cannot exceed either the limit or the remaining count.
+    const remaining = Math.max(0, total - (pageIdx - 1) * effectiveSize);
     if (
       (pageSize === -1 && total > 1000) ||
+      v.List.length > Math.min(effectiveSize, remaining) ||
       totalPage !== expectedPages ||
       v.exhausted !== (pageIdx >= expectedPages)
     )
