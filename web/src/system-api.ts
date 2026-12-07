@@ -266,6 +266,7 @@ const validSnapshot = (v: unknown): v is Snapshot =>
   v.instance === "local-api" &&
   date(v.observedAt) &&
   measured(v.cpu) &&
+  sameObservation(v.cpu.observedAt, v.observedAt) &&
   (v.cpu.intervalStart === undefined ||
     (v.cpu.availability === "available" &&
       earlierObservation(v.cpu.intervalStart, v.cpu.observedAt))) &&
@@ -273,6 +274,7 @@ const validSnapshot = (v: unknown): v is Snapshot =>
     (validContainerMemory(v.containerMemory) &&
       sameObservation(v.containerMemory.observedAt, v.observedAt))) &&
   validKernelMemory(v.memory) &&
+  sameObservation(v.memory.observedAt, v.observedAt) &&
   meta(v.uptime) &&
   (v.uptime.availability === "available"
     ? integer(v.uptime.seconds)
@@ -281,7 +283,9 @@ const validSnapshot = (v: unknown): v is Snapshot =>
   Array.isArray(v.storage) &&
   // The sampler limits configured targets and persistence rejects duplicate IDs.
   v.storage.length <= 32 &&
-  v.storage.every(storage) &&
+  v.storage.every((item) =>
+    storage(item) && sameObservation(item.observedAt, v.observedAt)
+  ) &&
   new Set(v.storage.map((item) => item.id)).size === v.storage.length;
 export const validCurrent = (v: unknown): v is Current =>
   object(v) &&
