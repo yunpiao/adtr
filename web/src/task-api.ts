@@ -190,6 +190,11 @@ function validTaskReadTimestamp(value: string): boolean {
   const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   return Number(dayText) <= days[month - 1];
 }
+// List and detail project a single stored task row. Its retry limit is
+// fixed at submission and the recorded attempt cannot exceed that limit.
+function validTaskReadAttempt(task: Task): boolean {
+  return task.maxAttempts <= 5 && task.attempt <= task.maxAttempts;
+}
 function validTaskReadTimes(task: Task): boolean {
   return (
     validTaskReadTimestamp(task.createdAt) &&
@@ -345,6 +350,7 @@ export const taskAPI = {
         (task) =>
           validTask(task) &&
           validTaskReadTimes(task) &&
+          validTaskReadAttempt(task) &&
           (!taskName || task.taskName === taskName) &&
           (!domainId || task.domainId === domainId) &&
           (!state || task.state === state),
@@ -407,6 +413,7 @@ export const taskAPI = {
     if (
       data.task.taskUUID !== id ||
       !validTaskReadTimes(data.task) ||
+      !validTaskReadAttempt(data.task) ||
       (visibility === "active" && data.task.archived) ||
       (visibility === "archived" && !data.task.archived)
     )
