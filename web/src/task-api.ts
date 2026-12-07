@@ -334,6 +334,9 @@ export const taskAPI = {
     }
     const taskName = params.get("taskName");
     const domainId = params.get("domainId");
+    // Go's resource IDs allow only 1–128 ASCII identifier characters.
+    if (domainId !== null && (domainId.length > 128 || /[^A-Za-z0-9_.-]/u.test(domainId)))
+      throw new ApiError("invalid_response");
     const state = params.get("state");
     // Even an empty successful page must use a supported state filter.
     if (state !== null && !taskStates.includes(state as TaskState))
