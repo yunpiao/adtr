@@ -250,6 +250,16 @@ function validKernelMemory(v: unknown): v is MemoryMetric {
     total === used + BigInt(availableBytes) &&
     v.percent === (Number(used) / Number(total)) * 100;
 }
+function validKernelLoad(v: unknown): boolean {
+  if (!meta(v)) return false;
+  if (v.availability !== "available") return v.values === null;
+  const values = v.values;
+  // sampleLoad projects nonnegative finite averages bounded by uint32.
+  return object(values) &&
+    [values.one, values.five, values.fifteen].every(
+      (value) => number(value) && value <= 4294967295,
+    );
+}
 const validSnapshot = (v: unknown): v is Snapshot =>
   object(v) &&
   v.instance === "local-api" &&
@@ -262,20 +272,7 @@ const validSnapshot = (v: unknown): v is Snapshot =>
   validKernelMemory(v.memory) &&
   meta(v.uptime) &&
   (v.uptime.seconds === null || integer(v.uptime.seconds)) &&
-  meta(v.load) &&
-  (v.load.values === null ||
-    (object(v.load.values) &&
-      ["one", "five", "fifteen"].every((k) =>
-        number(
-          (v.load as Record<string, unknown>).values &&
-            (
-              (v.load as Record<string, unknown>).values as Record<
-                string,
-                unknown
-              >
-            )[k],
-        ),
-      ))) &&
+  validKernelLoad(v.load) &&
   Array.isArray(v.storage) &&
   v.storage.every(storage);
 export const validCurrent = (v: unknown): v is Current =>

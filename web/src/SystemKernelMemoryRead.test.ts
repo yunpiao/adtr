@@ -10,7 +10,7 @@ function payload(m: Record<string, unknown>) {
     snapshot: { instance: "local-api", observedAt: at, memory: m,
       cpu: { ...meta, percent: 0 },
       uptime: { ...meta, seconds: 1 },
-      load: { ...meta, values: null },
+      load: { ...meta, availability: "unavailable", values: null },
       storage: [],
     },
   };
