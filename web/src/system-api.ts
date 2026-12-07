@@ -236,6 +236,20 @@ export function validContainerMemory(v: unknown): v is ContainerMemoryMetric {
     v.percent === null
   );
 }
+function validKernelMemory(v: unknown): v is MemoryMetric {
+  if (!measured(v)) return false;
+  const { totalBytes, usedBytes, availableBytes } = v;
+  if (v.availability !== "available")
+    return [totalBytes, usedBytes, availableBytes].every(bytes);
+  if (!uint64Bytes(totalBytes) || !uint64Bytes(usedBytes) || !uint64Bytes(availableBytes))
+    return false;
+  const total = BigInt(totalBytes), used = BigInt(usedBytes);
+  // Validate the exact integer relationship before mirroring Go's
+  // float64 conversion and ratio for the displayed percent.
+  return total > 0n &&
+    total === used + BigInt(availableBytes) &&
+    v.percent === (Number(used) / Number(total)) * 100;
+}
 const validSnapshot = (v: unknown): v is Snapshot =>
   object(v) &&
   v.instance === "local-api" &&
@@ -245,10 +259,7 @@ const validSnapshot = (v: unknown): v is Snapshot =>
   (v.containerMemory === undefined ||
     (validContainerMemory(v.containerMemory) &&
       sameObservation(v.containerMemory.observedAt, v.observedAt))) &&
-  measured(v.memory) &&
-  ["totalBytes", "usedBytes", "availableBytes"].every((k) =>
-    bytes((v.memory as unknown as Record<string, unknown>)[k]),
-  ) &&
+  validKernelMemory(v.memory) &&
   meta(v.uptime) &&
   (v.uptime.seconds === null || integer(v.uptime.seconds)) &&
   meta(v.load) &&
