@@ -266,7 +266,9 @@ const validSnapshot = (v: unknown): v is Snapshot =>
   v.instance === "local-api" &&
   date(v.observedAt) &&
   measured(v.cpu) &&
-  (v.cpu.intervalStart === undefined || date(v.cpu.intervalStart)) &&
+  (v.cpu.intervalStart === undefined ||
+    (v.cpu.availability === "available" &&
+      earlierObservation(v.cpu.intervalStart, v.cpu.observedAt))) &&
   (v.containerMemory === undefined ||
     (validContainerMemory(v.containerMemory) &&
       sameObservation(v.containerMemory.observedAt, v.observedAt))) &&
@@ -569,16 +571,23 @@ function diagnosticTime(value: unknown): value is string {
     parsed.toISOString().slice(0, 19) === wall
   );
 }
+function earlierObservation(start: unknown, end: unknown): boolean {
+  if (!diagnosticTime(start) || !diagnosticTime(end)) return false;
+  const startMs = Date.parse(start), endMs = Date.parse(end);
+  // Compare sub-millisecond samples without discarding nanoseconds.
+  return startMs < endMs ||
+    (startMs === endMs && observationFraction(start) < observationFraction(end));
+}
+const observationFraction = (value: string) =>
+  (value.match(/\.(\d+)/u)?.[1] ?? "").padEnd(9, "0");
 // The sampler pins container memory to the same observation as its snapshot.
 // Date.parse compares milliseconds only; retain all 9 fractional digits.
 function sameObservation(a: unknown, b: unknown): boolean {
-  const fraction = (value: string) =>
-    (value.match(/\.(\d+)/u)?.[1] ?? "").padEnd(9, "0");
   return (
     diagnosticTime(a) &&
     diagnosticTime(b) &&
     Date.parse(a) === Date.parse(b) &&
-    fraction(a) === fraction(b)
+    observationFraction(a) === observationFraction(b)
   );
 }
 const nullableDiagnosticTime = (value: unknown) =>
