@@ -576,7 +576,8 @@ const validNodes = (v: unknown): v is { nodeList: SystemNode[] } =>
       validNodeHostName(n.hostName) &&
       n.ip === null &&
       n.scope === "kernel_visible" &&
-      available(n.availability),
+      // The node inherits CurrentTx availability, not per-metric states.
+      (n.availability === "available" || n.availability === "unavailable"),
   );
 // Diagnostic evidence is a Go time.Time JSON timestamp, not a date-like
 // string. Validate wall-clock fields before JS can silently roll them over.

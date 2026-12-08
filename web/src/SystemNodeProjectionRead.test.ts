@@ -7,7 +7,7 @@ const node = {
   hostName: null,
   ip: null,
   scope: "kernel_visible",
-  availability: "warming_up",
+  availability: "unavailable",
 };
 const info = {
   status: { memoryUsagePercent: null, cpuUsagePercent: null, diskUsagePercent: null, bootTime: null, LoadAverage: null },
@@ -44,6 +44,21 @@ it.each([
   else await expect(read).rejects.toMatchObject({ code: "invalid_response" });
   expect(fetcher).toHaveBeenCalledTimes(1);
   expect(fetcher).toHaveBeenCalledWith("/api/system/nodes", expect.objectContaining({ method: "GET", signal }));
+});
+
+it.each([
+  ["available", true],
+  ["unavailable", true],
+  ["warming_up", false],
+  ["unsupported", false],
+  [null, false],
+  [undefined, false],
+] as const)("nodes availability: %s", async (availability, accepted) => {
+  const value = { nodeList: [{ ...node, availability }] };
+  vi.stubGlobal("fetch", async () => Response.json(value));
+  const result = systemAPI.nodes(new AbortController().signal);
+  if (accepted) await expect(result).resolves.toEqual(value);
+  else await expect(result).rejects.toMatchObject({ code: "invalid_response" });
 });
 
 it.each([[null, true], ["192.0.2.10", false], ["", false], [undefined, false]] as const)(
