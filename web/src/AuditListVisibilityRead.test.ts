@@ -14,7 +14,7 @@ afterEach(() => vi.unstubAllGlobals());
 async function read(query: string, flags: readonly boolean[], status = 200) {
   const body = {
     page: { pageIdx: 1, pageSize: 20, total: flags.length, totalPage: flags.length ? 1 : 0 },
-    List: flags.map((deleted, i) => ({ ...base, deleted, ID: "auth." + (i + 1) })),
+    List: flags.map((deleted, i) => ({ ...base, deleted, ID: "auth." + (flags.length - i) })),
     exhausted: true,
   };
   const fetcher = vi.fn(async () => Response.json(status === 200 ? body : { error: "invalid_input" }, { status }));

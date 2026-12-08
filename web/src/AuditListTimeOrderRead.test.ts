@@ -9,7 +9,7 @@ const base = { loginUser: null, sourceIp: null, event: "event", eventArgs: "{}",
 afterEach(() => vi.unstubAllGlobals());
 async function read(query: string, times: readonly string[], status = 200) {
   const body = { page: { pageIdx: 1, pageSize: 20, total: times.length, totalPage: times.length ? 1 : 0 },
-    List: times.map((CreateTm, i) => ({ ...base, CreateTm, ID: "auth." + (i + 1) })), exhausted: true };
+    List: times.map((CreateTm, i) => ({ ...base, CreateTm, ID: "auth." + (times.length - i) })), exhausted: true };
   const fetcher = vi.fn(async () => Response.json(status === 200 ? body : { error: "invalid_input" }, { status }));
   vi.stubGlobal("fetch", fetcher);
   const signal = new AbortController().signal;
@@ -25,7 +25,7 @@ it.each([
   ["explicit descending", "createSort=-1", [two, one], true],
   ["explicit ascending", "createSort=1", [one, two], true],
   ["ascending wrong", "createSort=1", [two, one], false],
-  ["equal instants stay in server order", "", [s + ".1Z", s + ".100Z"], true],
+  ["equal instants use descending source ID", "", [s + ".1Z", s + ".100Z"], true],
   ["new second and fraction", "", ["2026-12-07T00:00:01Z", s + ".999999999Z"], true],
   ["encoded ascending", "createS%6frt=%31", [one, two], true],
   ["duplicate sort", "createSort=1&createSort=1", [], false],

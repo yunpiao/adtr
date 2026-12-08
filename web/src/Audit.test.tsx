@@ -773,20 +773,11 @@ describe("audit workspace DOM unit behavior", () => {
       url.startsWith("/api/audit?")
         ? response(
             listFor(url, [
-              row(),
+              row({ ID: "task.4", source: "task", deletable: false }),
               row({ ID: "resource.2", source: "resource", deleted: true }),
-              row({ ID: "audit.3", source: "audit", deletable: true }),
               row({
                 ID: "operational_log.9",
                 source: "operational_log",
-                deletable: true,
-              }),
-              row({ ID: "task.4", source: "task", deletable: false }),
-              row({ ID: "domain.5", source: "domain", deletable: false }),
-              row({
-                ID: "credential_use.8",
-                source: "credential_use",
-                domainId: "granted-domain",
                 deletable: true,
               }),
               row({
@@ -795,6 +786,15 @@ describe("audit workspace DOM unit behavior", () => {
                 domainId: "granted-domain",
                 deletable: false,
               }),
+              row({ ID: "domain.5", source: "domain", deletable: false }),
+              row({
+                ID: "credential_use.8",
+                source: "credential_use",
+                domainId: "granted-domain",
+                deletable: true,
+              }),
+              row(),
+              row({ ID: "audit.3", source: "audit", deletable: true }),
             ]),
           )
         : undefined;

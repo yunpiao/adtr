@@ -40,7 +40,7 @@ it.each([
   const totalPage = Math.ceil(total / (pageSize === -1 ? 1001 : pageSize));
   const payload = {
     page: { pageIdx, pageSize, total, totalPage },
-    List: Array.from({ length: count }, (_, index) => ({ ...row, ID: "auth." + (index + 1) })),
+    List: Array.from({ length: count }, (_, index) => ({ ...row, ID: "auth." + (count - index) })),
     exhausted: pageIdx >= totalPage,
   };
   const query = new URLSearchParams({ pageIdx: String(pageIdx), pageSize: String(pageSize) }).toString();

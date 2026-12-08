@@ -350,15 +350,21 @@ function matchesPageValue(
     ? actual === fallback
     : sent.length === 1 && sent[0] === String(actual);
 }
-// CreateTm is already validated as a UTC timestamp. Pad to nanoseconds
-// to compare the SQL primary sort key without rounding or rewriting rows.
+// Match the SQL sort by UTC instant, C-collated source, and numeric ID.
 function auditTimeOrder(rows: AuditRow[], ascending: boolean): boolean {
-  let previous: string | undefined;
-  for (const { CreateTm } of rows) {
-    const key = CreateTm.slice(0, 19) + CreateTm.slice(20, -1).padEnd(9, "0");
-    if (previous !== undefined && (ascending ? key < previous : key > previous))
-      return false;
-    previous = key;
+  let previous: { time: string; source: AuditRow["source"]; id: bigint } | undefined;
+  for (const { CreateTm, source, ID } of rows) {
+    const time = CreateTm.slice(0, 19) + CreateTm.slice(20, -1).padEnd(9, "0");
+    const id = BigInt(ID.slice(source.length + 1));
+    if (previous !== undefined) {
+      // The validated source tokens are ASCII, so JS comparison matches C.
+      const order =
+        time !== previous.time ? (time < previous.time ? -1 : 1) :
+        source !== previous.source ? (source < previous.source ? -1 : 1) :
+        id === previous.id ? 0 : id < previous.id ? -1 : 1;
+      if (ascending ? order < 0 : order > 0) return false;
+    }
+    previous = { time, source, id };
   }
   return true;
 }
