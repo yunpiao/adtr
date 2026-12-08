@@ -300,13 +300,19 @@ export const validCurrent = (v: unknown): v is Current =>
 export const validStorage = (v: unknown): v is StorageView =>
   object(v) &&
   v.instance === "local-api" &&
+  // Without a snapshot, StorageTx returns unavailable target placeholders.
+  (v.observedAt !== null || (v.availability === "unavailable" && !v.stale)) &&
   Array.isArray(v.storage) &&
   v.storage.length <= 50 &&
   v.storage.every(
     (x) =>
       storage(x) &&
       // A sampled page projects rows from the same validated snapshot.
-      (v.observedAt === null || sameObservation(x.observedAt, v.observedAt)) &&
+      (v.observedAt === null
+        ? x.availability === "unavailable" &&
+          x.totalBytes === null && x.usedBytes === null &&
+          x.freeBytes === null && x.reservedBytes === null
+        : sameObservation(x.observedAt, v.observedAt)) &&
       object(x) &&
       integer(x.alarmPercent, 85, 90) &&
       integer(x.revision) &&
