@@ -4,7 +4,7 @@ import { operationAccountAPI, type OperationAccount } from "./operation-account-
 const base = "/api/operation-accounts";
 const account = (domain: string, number = 1): OperationAccount => ({
   accountId: `account-${number}`,
-  domainId: `domain-${number}`,
+  domainId: domain.replaceAll(".", "-"),
   domain,
   label: "Synthetic registration",
   revision: "2",

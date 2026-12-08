@@ -318,6 +318,21 @@ function inAccountCreationOrder(rows: OperationAccount[]): boolean {
   }
   return true;
 }
+// Within one page the live-parent join cannot give the same identifier
+// two names, or the same canonical name two identifiers. A parent may
+// legitimately appear in several rows with distinct account identifiers.
+function consistentAccountParents(rows: OperationAccount[]): boolean {
+  const namesByID = new Map<string, string>();
+  const idsByName = new Map<string, string>();
+  for (const { domainId, domain } of rows) {
+    const name = namesByID.get(domainId), id = idsByName.get(domain);
+    if ((name !== undefined && name !== domain) || (id !== undefined && id !== domainId))
+      return false;
+    namesByID.set(domainId, domain);
+    idsByName.set(domain, domainId);
+  }
+  return true;
+}
 export const operationAccountAPI = {
   async list(
     query: string,
@@ -346,6 +361,7 @@ export const operationAccountAPI = {
       !Array.isArray(data.List) ||
       !data.List.every(validOperationAccount) ||
       !inAccountCreationOrder(data.List) ||
+      !consistentAccountParents(data.List) ||
       (requestedDomains.size > 0 &&
         !data.List.every((row) => requestedDomains.has(row.domain))) ||
       new Set(data.List.map((v) => v.accountId)).size !== data.List.length ||
@@ -373,6 +389,7 @@ export const operationAccountAPI = {
       ) ||
       new Set(data.domains.map((v) => v.domainId)).size !==
         data.domains.length ||
+      new Set(data.domains.map((v) => v.domain)).size !== data.domains.length ||
       !validPage(data.page, data.domains.length, data.exhausted, query)
     )
       return invalid();
