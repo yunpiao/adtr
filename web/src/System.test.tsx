@@ -123,23 +123,30 @@ const info = (): SystemInfo => ({
     cleanup: "unsupported",
   },
 });
-const history = (query: URLSearchParams) => ({
-  instance: "local-api",
-  graphType: query.get("graphType"),
-  info: [
-    {
-      mode: query.get("graphType"),
-      data: {
-        timestamp: [seconds - 30, seconds - 15],
-        value: ["4.125", "5.375"],
-        dataStatistics: { max: 5.375, min: 4.125, avg: 4.75, current: 5.375 },
+const history = (query: URLSearchParams) => {
+  const startTime = Number(query.get("startTime"));
+  const endTime = Number(query.get("endTime") ?? seconds);
+  return {
+    instance: "local-api",
+    graphType: query.get("graphType"),
+    info: [
+      {
+        mode: query.get("graphType"),
+        data: {
+          timestamp: [seconds - 30, seconds - 15],
+          value: ["4.125", "5.375"],
+          dataStatistics: { max: 5.375, min: 4.125, avg: 4.75, current: 5.375 },
+        },
       },
-    },
-  ],
-  gaps: [{ startTime: Number(query.get("startTime")), endTime: seconds - 30 }],
-  availableSince: "2026-10-07T07:59:30Z",
-  sampleIntervalSeconds: 15,
-});
+    ],
+    gaps: [
+      ...(seconds - 30 - startTime > 15 ? [{ startTime, endTime: seconds - 30 }] : []),
+      ...(endTime - (seconds - 15) > 16 ? [{ startTime: seconds, endTime }] : []),
+    ],
+    availableSince: "2026-10-07T07:59:30Z",
+    sampleIntervalSeconds: 15,
+  };
+};
 const health = () => ({
   result: "healthy",
   checkedAt: now,
@@ -768,6 +775,7 @@ describe("system health contract", () => {
       }),
     );
     raw.info[0].data.timestamp = [seconds - 15, seconds - 15];
+    raw.gaps[0].endTime = seconds - 15;
     override = (url) =>
       url.includes("/resources/history") ? response(raw) : undefined;
     const result = await systemAPI.history(query, new AbortController().signal);
@@ -795,6 +803,7 @@ describe("system health contract", () => {
     ).rejects.toMatchObject({ code: "invalid_response" });
     const empty = {
       ...raw,
+      gaps: [{ startTime: query.startTime, endTime: query.endTime }],
       info: [
         {
           mode: "cpu_basic",
@@ -1491,7 +1500,10 @@ describe("system health interface", () => {
                 },
               },
             ],
-            gaps: [],
+            gaps: [{
+              startTime: Number(new URL(url, "http://local").searchParams.get("startTime")),
+              endTime: Number(new URL(url, "http://local").searchParams.get("endTime")),
+            }],
             availableSince: null,
             sampleIntervalSeconds: 15,
           })
@@ -2000,6 +2012,7 @@ describe("system SOC diagnostic workspace", () => {
     override = (url) => {
       if (!url.startsWith("/api/system/resources/history?")) return undefined;
       const raw = history(new URLSearchParams(url.split("?")[1]));
+      raw.info[0].data.timestamp[1] = seconds - 25;
       raw.gaps.push({ startTime: seconds - 10, endTime: seconds });
       return response(raw);
     };
@@ -2437,6 +2450,7 @@ describe("container observation trust and boundaries", () => {
     expect(validHistory(raw, query)).toBe(false);
     const empty = {
       ...raw,
+      gaps: [{ startTime: query.startTime, endTime: query.endTime }],
       info: [
         {
           mode: query.graphType,

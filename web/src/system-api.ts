@@ -337,6 +337,33 @@ export const validStorage = (v: unknown): v is StorageView =>
   available(v.availability) &&
   nullableDate(v.observedAt) &&
   date(v.checkedAt);
+function matchesHistoryGaps(
+  gaps: readonly unknown[],
+  timestamps: readonly number[],
+  { startTime, endTime }: HistoryInput,
+  cadence: number,
+): boolean {
+  let index = 0;
+  const match = (start: number, end: number) => {
+    const gap = gaps[index++];
+    return object(gap) && gap.startTime === start && gap.endTime === end;
+  };
+  if (timestamps.length === 0)
+    return gaps.length === 1 && match(startTime, endTime);
+  const first = timestamps[0];
+  if (first - startTime > cadence && !match(startTime, first)) return false;
+  // The backend tolerates one second of jitter between samples and at the end.
+  for (let i = 1; i < timestamps.length; i++) {
+    const previous = timestamps[i - 1];
+    const current = timestamps[i];
+    if (current - previous > cadence + 1 && !match(previous + cadence, current))
+      return false;
+  }
+  const last = timestamps[timestamps.length - 1];
+  if (endTime - last > cadence + 1 && !match(last + cadence, endTime)) return false;
+  return index === gaps.length;
+}
+
 export function validHistory(v: unknown, query: HistoryInput): v is History {
   if (
     !object(v) ||
@@ -355,6 +382,7 @@ export function validHistory(v: unknown, query: HistoryInput): v is History {
     v.info.length !== 1
   )
     return false;
+  const { gaps, sampleIntervalSeconds } = v;
   const validPercent =
     query.graphType === "container_ram" ? containerPercent : percent;
   return v.info.every((s) => {
@@ -369,6 +397,7 @@ export function validHistory(v: unknown, query: HistoryInput): v is History {
           integer(t, query.startTime, query.endTime - 1) &&
           (i === 0 || t >= a[i - 1]),
       ) ||
+      !matchesHistoryGaps(gaps, timestamp, query, sampleIntervalSeconds) ||
       !Array.isArray(value) ||
       value.length !== timestamp.length ||
       !value.every(

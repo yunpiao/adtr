@@ -28,7 +28,10 @@ const series = (query: HistoryInput, sample: number) => ({
       },
     },
   ],
-  gaps: [{ startTime: query.startTime, endTime: query.startTime }],
+  gaps: [
+    ...(sample - query.startTime > 15 ? [{ startTime: query.startTime, endTime: sample }] : []),
+    ...(query.endTime - sample > 16 ? [{ startTime: sample + 15, endTime: query.endTime }] : []),
+  ],
   availableSince: null,
   sampleIntervalSeconds: 15,
 });

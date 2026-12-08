@@ -8,6 +8,7 @@ const query: HistoryInput = {
   endTime: 1760000090,
 };
 function payload(input = query, points = [0.1, 0.2, 0.3]) {
+  const last = input.startTime + (points.length - 1) * 15;
   return {
     instance: input.instance,
     graphType: input.graphType,
@@ -24,7 +25,9 @@ function payload(input = query, points = [0.1, 0.2, 0.3]) {
         },
       },
     }],
-    gaps: points.length ? [] : [{ startTime: input.startTime, endTime: input.endTime }],
+    gaps: points.length
+      ? (input.endTime - last > 16 ? [{ startTime: last + 15, endTime: input.endTime }] : [])
+      : [{ startTime: input.startTime, endTime: input.endTime }],
     availableSince: null,
     sampleIntervalSeconds: 15,
   };
