@@ -296,6 +296,49 @@ async function exportResponse(
   verifyExportActor(response, userID);
   return response;
 }
+const auditListQueryKeys = new Set([
+  "pageIdx", "pageSize", "startTm", "endTm", "keyword", "filterEvent",
+  "createSort", "logTypeList", "visibility",
+]);
+
+function auditQueryText(value: string, limit: number): boolean {
+  return Array.from(value).length <= limit && !/\p{Cc}/u.test(value);
+}
+
+function auditListParams(query: string): URLSearchParams {
+  // Go parses the raw query strictly, whereas URLSearchParams repairs malformed
+  // percent escapes/UTF-8 and drops a leading question mark.
+  if (query.startsWith("?") || query.includes(";"))
+    throw new ApiError("invalid_response");
+  try {
+    decodeURIComponent(query);
+  } catch {
+    throw new ApiError("invalid_response");
+  }
+  const params = new URLSearchParams(query);
+  for (const key of params.keys()) {
+    if (!auditListQueryKeys.has(key)) throw new ApiError("invalid_response");
+  }
+  for (const key of ["startTm", "endTm", "keyword"] as const) {
+    const values = params.getAll(key);
+    if (values.length > 1 || values[0] === "")
+      throw new ApiError("invalid_response");
+    if (key === "keyword" && values[0] !== undefined &&
+        !auditQueryText(values[0], 50))
+      throw new ApiError("invalid_response");
+  }
+  const events = params.getAll("filterEvent");
+  const types = params.getAll("logTypeList");
+  if (
+    events.length > 100 || new Set(events).size !== events.length ||
+    events.some(value => value === "" || !auditQueryText(value, 128)) ||
+    types.length > 9 || new Set(types).size !== types.length ||
+    types.some(value => !/^[1-9]$/.test(value))
+  )
+    throw new ApiError("invalid_response");
+  return params;
+}
+
 function matchesPageValue(
   params: URLSearchParams,
   key: "pageIdx" | "pageSize",
@@ -349,7 +392,7 @@ export const auditAPI = {
   },
   async list(query: string, signal: AbortSignal): Promise<AuditList> {
     const v = await transport(`?${query}`, signal);
-    const params = new URLSearchParams(query);
+    const params = auditListParams(query);
     if (
       !object(v) ||
       !object(v.page) ||
