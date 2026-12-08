@@ -109,9 +109,13 @@ const list = (rows = [row()]) => ({
 const listFor = (url: string, rows?: AuditRow[]) => {
   const params = new URL(url, "http://localhost").searchParams;
   const visibility = params.get("visibility") ?? "visible";
+  const start = params.get("startTm"), end = params.get("endTm");
   const data = list(
     list(rows).List.filter(
-      (row) => visibility === "all" || row.deleted === (visibility === "hidden"),
+      (row) =>
+        (visibility === "all" || row.deleted === (visibility === "hidden")) &&
+        (start === null || Date.parse(row.CreateTm) >= Date.parse(start)) &&
+        (end === null || Date.parse(row.CreateTm) < Date.parse(end)),
     ),
   );
   return {

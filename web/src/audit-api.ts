@@ -350,6 +350,23 @@ function matchesPageValue(
     ? actual === fallback
     : sent.length === 1 && sent[0] === String(actual);
 }
+function auditInstant(value: string): bigint {
+  const offsetIndex = value.endsWith("Z") ? value.length - 1 : value.length - 6;
+  const second = Date.parse(value.slice(0, 19) + value.slice(offsetIndex));
+  const nanos = value.slice(20, offsetIndex).padEnd(9, "0");
+  return BigInt(second) * 1_000_000n + BigInt(nanos);
+}
+function auditSQLBound(value: string | null): bigint | undefined {
+  if (value === null) return undefined;
+  const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/u.exec(value);
+  if (!match || match[0] !== value || !validUTC(match[1] + "Z"))
+    return undefined;
+  // PostgreSQL casts the normalized Go bound to timestamptz. Check the
+  // exact microsecond-aligned subset; don't guess rounding or re-parse
+  // noncanonical date spellings that the server may accept.
+  if (/[1-9]/u.test((match[2] ?? "").slice(6))) return undefined;
+  return auditInstant(value);
+}
 // Match the SQL sort by UTC instant, C-collated source, and numeric ID.
 function auditTimeOrder(rows: AuditRow[], ascending: boolean): boolean {
   let previous: { time: string; source: AuditRow["source"]; id: bigint } | undefined;
@@ -435,6 +452,15 @@ export const auditAPI = {
       (events.size > 0 && !events.has(row.event)) ||
       (types.size > 0 && !types.has(row.logType))
     ))
+      throw new ApiError("invalid_response");
+    const start = auditSQLBound(params.get("startTm"));
+    const end = auditSQLBound(params.get("endTm"));
+    if ((start !== undefined && end !== undefined && start >= end) ||
+        ((start !== undefined || end !== undefined) && v.List.some(row => {
+          const time = auditInstant(row.CreateTm);
+          return (start !== undefined && time < start) ||
+            (end !== undefined && time >= end);
+        })))
       throw new ApiError("invalid_response");
     const sort = params.getAll("createSort");
     if (
