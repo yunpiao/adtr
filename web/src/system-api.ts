@@ -645,6 +645,42 @@ function sameObservation(a: unknown, b: unknown): boolean {
 const nullableDiagnosticTime = (value: unknown) =>
   value === null || diagnosticTime(value);
 
+function observationNanoseconds(value: string): bigint {
+  return BigInt(Date.parse(value)) * 1_000_000n +
+    BigInt(observationFraction(value).slice(3));
+}
+function validWorkerCycles(
+  cycles: readonly unknown[],
+  checkedAt: string,
+  staleAfterSeconds: number,
+): boolean {
+  const check = observationNanoseconds(checkedAt);
+  const staleAfter = BigInt(staleAfterSeconds) * 1_000_000_000n;
+  const cycleAvailability = (status: unknown, lastActivityAt: string) => {
+    // WorkerActivityTx checks its own DB clock, not the enclosing report time.
+    const age = check - observationNanoseconds(lastActivityAt);
+    return status !== "failure" && age >= 0n && age <= staleAfter
+      ? "available" : "unavailable";
+  };
+  return cycles.every(
+    (c) =>
+      object(c) &&
+      typeof c.workerId === "string" &&
+      c.workerId.trim() !== "" &&
+      ["queue", "recovery", "scheduler"].includes(c.cycle as string) &&
+      ["success", "failure", "progress"].includes(c.status as string) &&
+      // A queue lease/checkpoint is progress evidence, not a completed cycle.
+      (c.status === "progress"
+        ? c.cycle === "queue" && c.evidence === "executor_lease_or_checkpoint"
+        : c.evidence === "completed_cycle") &&
+      (c.reason === undefined || typeof c.reason === "string") &&
+      diagnosticTime(c.lastActivityAt) &&
+      nullableDiagnosticTime(c.lastSuccessAt) &&
+      // Recording a successful cycle stores one timestamp in both columns.
+      (c.status !== "success" || sameObservation(c.lastActivityAt, c.lastSuccessAt)) &&
+      c.availability === cycleAvailability(c.status, c.lastActivityAt),
+  );
+}
 const validHealth = (v: unknown): v is SystemHealth =>
   object(v) &&
   ["healthy", "degraded"].includes(v.result as string) &&
@@ -681,25 +717,7 @@ const validHealth = (v: unknown): v is SystemHealth =>
   Array.isArray(v.worker.cycles) &&
   // WorkerActivityTx returns up to 32 workers, with one row per cycle.
   v.worker.cycles.length <= 32 * 3 &&
-  v.worker.cycles.every(
-    (c) =>
-      object(c) &&
-      typeof c.workerId === "string" &&
-      c.workerId.trim() !== "" &&
-      ["queue", "recovery", "scheduler"].includes(c.cycle as string) &&
-      ["success", "failure", "progress"].includes(c.status as string) &&
-      // A queue lease/checkpoint is progress evidence, not a completed cycle.
-      (c.status === "progress"
-        ? c.cycle === "queue" && c.evidence === "executor_lease_or_checkpoint"
-        : c.evidence === "completed_cycle") &&
-      available(c.availability) &&
-      (c.status !== "failure" || c.availability === "unavailable") &&
-      (c.reason === undefined || typeof c.reason === "string") &&
-      nullableDiagnosticTime(c.lastActivityAt) &&
-      nullableDiagnosticTime(c.lastSuccessAt) &&
-      // Recording a successful cycle stores one timestamp in both columns.
-      (c.status !== "success" || sameObservation(c.lastActivityAt, c.lastSuccessAt)),
-  ) &&
+  validWorkerCycles(v.worker.cycles, v.worker.checkedAt, v.worker.staleAfterSeconds) &&
   new Set(v.worker.cycles.map((c) => c.workerId)).size <= 32 &&
   new Set(v.worker.cycles.map((c) => JSON.stringify([c.workerId, c.cycle])))
     .size === v.worker.cycles.length;

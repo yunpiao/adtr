@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { systemAPI } from "./system-api";
 
 const checkedAt = "2026-12-04T19:44:58.123456789Z";
+const expired = "2026-12-04T19:42:58.123456789Z";
 const row = {
   workerId: "worker-1",
   cycle: "queue",
@@ -46,9 +47,9 @@ it.each([
 
 it.each([
   {},
-  { availability: "unavailable" },
+  { availability: "unavailable", lastActivityAt: expired },
   { status: "success", cycle: "recovery", evidence: "completed_cycle", lastSuccessAt: checkedAt },
-  { status: "success", cycle: "scheduler", evidence: "completed_cycle", availability: "unavailable", lastSuccessAt: checkedAt },
+  { status: "success", cycle: "scheduler", evidence: "completed_cycle", availability: "unavailable", lastActivityAt: expired, lastSuccessAt: expired },
   { status: "failure", evidence: "completed_cycle", availability: "unavailable", lastSuccessAt: "2026-12-04T19:43:01.123456Z" },
 ])("preserves valid Worker evidence: %j", async (overrides) => {
   const report = mock(overrides);
