@@ -681,6 +681,23 @@ function validWorkerCycles(
       c.availability === cycleAvailability(c.status, c.lastActivityAt),
   );
 }
+// The Worker row is a projection of the activity included in this report.
+function validWorkerDependency(dependency: Dependency | undefined, worker: SystemHealth["worker"]) {
+  if (!dependency) return true; // Port and engine views omit the service row.
+  const expected = worker.availability === "available" ? "healthy"
+    : worker.cycles.length > 0 ? "unhealthy" : "unknown";
+  if (dependency.status !== expected) return false;
+  let latest: string | null = null;
+  for (const { lastActivityAt } of worker.cycles) {
+    if (lastActivityAt !== null &&
+        (latest === null || earlierObservation(latest, lastActivityAt))) {
+      latest = lastActivityAt;
+    }
+  }
+  return latest === null
+    ? dependency.observedAt === null
+    : sameObservation(dependency.observedAt, latest);
+}
 const validHealth = (v: unknown): v is SystemHealth =>
   object(v) &&
   ["healthy", "degraded"].includes(v.result as string) &&
@@ -720,7 +737,8 @@ const validHealth = (v: unknown): v is SystemHealth =>
   validWorkerCycles(v.worker.cycles, v.worker.checkedAt, v.worker.staleAfterSeconds) &&
   new Set(v.worker.cycles.map((c) => c.workerId)).size <= 32 &&
   new Set(v.worker.cycles.map((c) => JSON.stringify([c.workerId, c.cycle])))
-    .size === v.worker.cycles.length;
+    .size === v.worker.cycles.length &&
+  validWorkerDependency(v.dependencies.find((d) => d.id === "worker"), v.worker as SystemHealth["worker"]);
 
 async function transport(
   path: string,

@@ -1833,18 +1833,29 @@ describe("system SOC diagnostic workspace", () => {
   function workerHealth() {
     const raw = health();
     raw.result = "degraded";
-    raw.dependencies.push({
-      id: "worker",
-      name: "ADTR worker",
-      type: "service",
-      status: "unhealthy",
-      reason: "stale_or_incomplete_worker_activity",
-      source: "worker_cycle_activity",
-      scope: "configured_dependency",
-      checkedAt: now,
-      observedAt: now,
-    });
-    return raw;
+    raw.worker.reason = "stale_or_incomplete_worker_activity";
+    return {
+      ...raw,
+      worker: {
+        ...raw.worker,
+        cycles: [{
+          workerId: "synthetic-worker", cycle: "queue", status: "success",
+          evidence: "completed_cycle", availability: "available",
+          lastActivityAt: now, lastSuccessAt: now,
+        }],
+      },
+      dependencies: [...raw.dependencies, {
+        id: "worker",
+        name: "ADTR worker",
+        type: "service",
+        status: "unhealthy",
+        reason: "stale_or_incomplete_worker_activity",
+        source: "worker_cycle_activity",
+        scope: "configured_dependency",
+        checkedAt: now,
+        observedAt: now,
+      }],
+    };
   }
   it("separates actionable anomalies from configured successes and unconfigured capabilities", async () => {
     override = (url) =>
