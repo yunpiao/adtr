@@ -108,7 +108,12 @@ const list = (rows = [row()]) => ({
 });
 const listFor = (url: string, rows?: AuditRow[]) => {
   const params = new URL(url, "http://localhost").searchParams;
-  const data = list(rows);
+  const visibility = params.get("visibility") ?? "visible";
+  const data = list(
+    list(rows).List.filter(
+      (row) => visibility === "all" || row.deleted === (visibility === "hidden"),
+    ),
+  );
   return {
     ...data,
     page: {
@@ -361,7 +366,10 @@ describe("audit transport unit contracts", () => {
   it("rejects mismatched audit pages instead of displaying their rows", async () => {
     const form = emptyFilter();
     const request = auditQuery(form, 2, 50);
-    override = () => response(listFor("/api/audit?" + request));
+    override = () => {
+      const data = listFor("/api/audit?" + request);
+      return response({ ...data, page: { ...data.page, total: 51, totalPage: 2 } });
+    };
     await expect(auditAPI.list(request, signal())).resolves.toMatchObject({
       page: { pageIdx: 2, pageSize: 50 },
     });
@@ -759,7 +767,7 @@ describe("audit workspace DOM unit behavior", () => {
     override = (url) =>
       url.startsWith("/api/audit?")
         ? response(
-            list([
+            listFor(url, [
               row(),
               row({ ID: "resource.2", source: "resource", deleted: true }),
               row({ ID: "audit.3", source: "audit", deletable: true }),
@@ -786,6 +794,12 @@ describe("audit workspace DOM unit behavior", () => {
           )
         : undefined;
     await start();
+    fill("审计可见性", "all");
+    click("筛选审计");
+    await waitFor(() =>
+      expect(calls("").at(-1)![0]).toContain("visibility=all"),
+    );
+    await screen.findByRole("table", { name: "操作审计记录" });
     expect(
       screen.getByRole("checkbox", { name: "选择 operational_log.9" }),
     ).toBeDisabled();
@@ -831,6 +845,12 @@ describe("audit workspace DOM unit behavior", () => {
               }))
             : undefined;
     await start();
+    fill("审计可见性", "all");
+    click("筛选审计");
+    await waitFor(() =>
+      expect(calls("").at(-1)![0]).toContain("visibility=all"),
+    );
+    await screen.findByRole("table", { name: "操作审计记录" });
     selectRow();
     click("隐藏所选记录");
     expect(screen.getByText(/原始记录保留且可恢复/)).toBeVisible();
@@ -872,6 +892,12 @@ describe("audit workspace DOM unit behavior", () => {
             Promise.reject(new TypeError("synthetic offline after commit")))
           : undefined;
     await start();
+    fill("审计可见性", "all");
+    click("筛选审计");
+    await waitFor(() =>
+      expect(calls("").at(-1)![0]).toContain("visibility=all"),
+    );
+    await screen.findByRole("table", { name: "操作审计记录" });
     selectRow();
     click("隐藏所选记录");
     fill("操作原因", "合成原因");
@@ -882,9 +908,12 @@ describe("audit workspace DOM unit behavior", () => {
     expect(screen.getByLabelText("操作者当前密码")).toHaveValue("");
     expect(screen.getByLabelText("未使用的认证器验证码")).toHaveValue("");
     expect(screen.queryByText(/服务器已确认隐藏/)).not.toBeInTheDocument();
-    expect(calls("").some(([url]) => url.includes("visibility=all"))).toBe(
-      true,
-    );
+    expect(
+      calls("").some(([url]) => {
+        const q = new URL(url, "http://localhost").searchParams;
+        return q.get("visibility") === "all" && q.get("pageSize") === "100";
+      }),
+    ).toBe(true);
     click("取消");
     await screen.findByRole("table", { name: "操作审计记录" });
     expect(screen.getByText("已隐藏", { exact: true })).toBeVisible();
@@ -1784,7 +1813,12 @@ describe("audit page ordinals and keyword draft controls", () => {
       const pageIdx = Number(query.get("pageIdx"));
       const pageSize = Number(query.get("pageSize"));
       return response({
-        ...list([row({ ID: `auth.${pageIdx + 10}` })]),
+        ...list([
+          row({
+            ID: `auth.${pageIdx + 10}`,
+            deleted: query.get("visibility") === "hidden",
+          }),
+        ]),
         page: {
           pageIdx,
           pageSize,

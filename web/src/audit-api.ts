@@ -364,6 +364,17 @@ export const auditAPI = {
       typeof v.exhausted !== "boolean"
     )
       throw new ApiError("invalid_response");
+    const visibilityValues = params.getAll("visibility");
+    const visibility = visibilityValues[0] ?? "visible";
+    if (
+      visibilityValues.length > 1 ||
+      (visibility !== "visible" &&
+        visibility !== "hidden" &&
+        visibility !== "all") ||
+      (visibility !== "all" &&
+        v.List.some((row) => row.deleted !== (visibility === "hidden")))
+    )
+      throw new ApiError("invalid_response");
     const sort = params.getAll("createSort");
     if (
       sort.length > 1 ||
