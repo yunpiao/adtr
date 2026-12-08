@@ -582,8 +582,9 @@ const validInfo = (v: unknown): v is SystemInfo =>
   object(v.upgrade) &&
   nullableString(v.upgrade.upgradeEngineVersion) &&
   nullableString(v.upgrade.upgradeMajorVersion) &&
-  date(v.systemCurrentTime) &&
   validCurrent(v.current) &&
+  // /info copies the same CurrentTx check instant into both clocks.
+  sameObservation(v.systemCurrentTime, v.current.checkedAt) &&
   validInfoSummary(v.status, v.current) &&
   object(v.capabilities) &&
   Object.values(v.capabilities).every((x) => typeof x === "string");

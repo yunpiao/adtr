@@ -50,3 +50,35 @@ for (const endpoint of ["info", "current"] as const) {
     });
   }
 }
+
+const infoClockCases = [
+  ["same nanosecond", at, at, true],
+  ["offset represents same instant", "2026-12-08T11:00:00.000000009+09:00", at, true],
+  ["shorter fraction represents same instant", "2026-12-08T02:00:00.1Z", "2026-12-08T02:00:00.100000000Z", true],
+  ["offset crosses midnight", "2026-12-07T21:00:00.000000009-05:00", at, true],
+  ["differs by one nanosecond", "2026-12-08T02:00:00.000000008Z", at, false],
+  ["differs by one second", "2026-12-08T02:00:01.000000009Z", at, false],
+  ["same wall time, different zone", "2026-12-08T02:00:00.000000009+09:00", at, false],
+  ["rollover must not repair invalid date", "2026-11-31T02:00:00Z", "2026-12-01T02:00:00Z", false],
+  ["date-only is not a server timestamp", "2026-12-08", "2026-12-08T00:00:00Z", false],
+  ["invalid checkedAt is not repaired", "2026-12-08T00:00:00Z", "2026-12-08", false],
+] as const;
+
+for (const [state, snapshot, availability, stale, reason] of states.slice(0, 4)) {
+  it.each(infoClockCases)(state + " /info %s", async (_label, systemCurrentTime, checkedAt, accepted) => {
+    const current = { instance: "local-api", snapshot, availability, stale, checkedAt, reason, availableSince: null };
+    const body = { ...info, current, systemCurrentTime };
+    const fetcher = vi.fn(async () => Response.json(body));
+    vi.stubGlobal("fetch", fetcher);
+    const signal = new AbortController().signal;
+    const response = systemAPI.info(signal);
+    if (accepted) await expect(response).resolves.toEqual(JSON.parse(JSON.stringify(body)));
+    else await expect(response).rejects.toMatchObject({ code: "invalid_response" });
+    expect(fetcher).toHaveBeenCalledWith("/api/system/info", expect.objectContaining({ method: "GET", signal }));
+  });
+}
+
+it.each([401, 403, 503])("/info preserves HTTP %s before clock validation", async status => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "forbidden" }, { status })));
+  await expect(systemAPI.info(new AbortController().signal)).rejects.toMatchObject({ status });
+});
