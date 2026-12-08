@@ -15,7 +15,7 @@ const info = {
   basic: { ip: null, systemName: "ADTR", companyName: null, officialWebsite: null },
   upgrade: { upgradeEngineVersion: null, upgradeMajorVersion: null },
   systemCurrentTime: when,
-  current: { instance: "local-api", availability: "warming_up", stale: true, availableSince: null, checkedAt: when, snapshot: null },
+  current: { instance: "local-api", availability: "unavailable", stale: false, reason: "no_samples", availableSince: null, checkedAt: when, snapshot: null },
   capabilities: { engine: "not_configured" },
 };
 

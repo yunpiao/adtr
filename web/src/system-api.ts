@@ -292,7 +292,12 @@ export const validCurrent = (v: unknown): v is Current =>
   object(v) &&
   v.instance === "local-api" &&
   (v.snapshot === null || validSnapshot(v.snapshot)) &&
-  available(v.availability) &&
+  // CurrentTx only emits available snapshots or unavailable observations.
+  // Metric-level warming-up/unsupported states remain valid within snapshots.
+  (v.availability === "available"
+    ? v.snapshot !== null && v.stale === false
+    : v.availability === "unavailable" &&
+      (v.snapshot !== null || v.stale === false)) &&
   (v.reason === undefined || typeof v.reason === "string") &&
   typeof v.stale === "boolean" &&
   nullableDate(v.availableSince) &&

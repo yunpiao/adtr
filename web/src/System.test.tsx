@@ -952,6 +952,8 @@ describe("system health interface", () => {
   it("shows unavailable CPU without zero and labels stale measurements", async () => {
     const value = info();
     value.current.stale = true;
+    value.current.availability = "unavailable";
+    value.current.reason = "stale_sample";
     value.status = { ...unknownSummary };
     value.current.snapshot!.cpu = {
       ...meta,
@@ -2290,6 +2292,8 @@ describe("container memory contract and interface", () => {
         });
       if (state === "stale") {
         value.current.stale = true;
+        value.current.availability = "unavailable";
+        value.current.reason = "stale_sample";
         value.status = { ...unknownSummary };
       }
       override = (url) =>

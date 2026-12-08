@@ -8,7 +8,7 @@ const info = {
   basic: { ip: null, systemName: "ADTR", companyName: null, officialWebsite: null },
   upgrade: { upgradeEngineVersion: null, upgradeMajorVersion: null },
   systemCurrentTime: when,
-  current: { instance: "local-api", availability: "warming_up", stale: true, availableSince: null, checkedAt: when, snapshot: null },
+  current: { instance: "local-api", availability: "unavailable", stale: false, reason: "no_samples", availableSince: null, checkedAt: when, snapshot: null },
   capabilities: { engine: "not_configured" },
 };
 
@@ -21,18 +21,18 @@ const snapshot = {
   load: { ...meta, values: { one: 0, five: 0.5, fifteen: 1 } },
   storage: [disk("data"), disk("runtime-root")],
 };
-const fresh = { ...info.current, availability: "available", stale: false, snapshot };
+const fresh = { instance: "local-api", availability: "available", stale: false, checkedAt: when, availableSince: when, snapshot };
 const projected = { memoryUsagePercent: 50, cpuUsagePercent: 0, diskUsagePercent: 25, bootTime: 102, LoadAverage: { ...snapshot.load.values } };
 afterEach(() => vi.unstubAllGlobals());
 
 it.each([
   ["fresh projection", fresh, projected, true],
   ["fresh no runtime root", { ...fresh, snapshot: { ...snapshot, storage: [disk("data")] } }, { ...projected, diskUsagePercent: null }, true],
-  ["stale snapshot retained", { ...fresh, stale: true }, info.status, true],
-  ["unavailable snapshot retained", { ...fresh, availability: "unavailable" }, info.status, true],
-  ["warming up with no snapshot", info.current, info.status, true],
-  ["stale cannot show a known CPU", { ...fresh, stale: true }, { ...info.status, cpuUsagePercent: 0 }, false],
-  ["unavailable cannot show uptime", { ...fresh, availability: "unavailable" }, { ...info.status, bootTime: 102 }, false],
+  ["stale snapshot retained", { ...fresh, availability: "unavailable", stale: true, reason: "stale_sample" }, info.status, true],
+  ["unavailable snapshot retained", { ...fresh, availability: "unavailable", reason: "clock_skew" }, info.status, true],
+  ["no samples", info.current, info.status, true],
+  ["stale cannot show a known CPU", { ...fresh, availability: "unavailable", stale: true, reason: "stale_sample" }, { ...info.status, cpuUsagePercent: 0 }, false],
+  ["unavailable cannot show uptime", { ...fresh, availability: "unavailable", reason: "clock_skew" }, { ...info.status, bootTime: 102 }, false],
   ["missing snapshot cannot show a known load", info.current, { ...info.status, LoadAverage: projected.LoadAverage }, false],
   ["wrong CPU", fresh, { ...projected, cpuUsagePercent: null }, false],
   ["wrong memory", fresh, { ...projected, memoryUsagePercent: 49 }, false],
