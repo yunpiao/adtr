@@ -17,7 +17,7 @@ const health = () => ({
     observedAt: null as string | null,
   }],
   worker: {
-    availability: "available",
+    availability: "unavailable",
     checkedAt: "2024-02-29T04:35:01.000+09:00",
     staleAfterSeconds: 90,
     cycles: [{

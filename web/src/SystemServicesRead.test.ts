@@ -18,7 +18,7 @@ const health = (...types: string[]) => ({
   checkedAt,
   dependencies: types.map(dependency),
   worker: {
-    availability: "available",
+    availability: "unavailable",
     checkedAt,
     cycles: [],
     staleAfterSeconds: 90,

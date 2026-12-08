@@ -681,6 +681,32 @@ function validWorkerCycles(
       c.availability === cycleAvailability(c.status, c.lastActivityAt),
   );
 }
+// The report doesn't identify the server schema. Queue and recovery must
+// be fresh for the same worker on every schema; only newer schemas require
+// scheduler. Preserve both outcomes when that distinction matters.
+function validWorkerAvailability(worker: SystemHealth["worker"]): boolean {
+  if (worker.availability !== "available" && worker.availability !== "unavailable") {
+    return false;
+  }
+  const checkedAt = observationNanoseconds(worker.checkedAt);
+  const staleAfter = BigInt(worker.staleAfterSeconds) * 1_000_000_000n;
+  const healthy = new Map<string, Set<WorkerCycle["cycle"]>>();
+  for (const cycle of worker.cycles) {
+    if (cycle.lastActivityAt === null) return false;
+    if (cycle.status === "failure") {
+      const age = checkedAt - observationNanoseconds(cycle.lastActivityAt);
+      if (age >= 0n && age <= staleAfter) return worker.availability === "unavailable";
+    } else if (cycle.availability === "available") {
+      const peers = healthy.get(cycle.workerId) ?? new Set<WorkerCycle["cycle"]>();
+      peers.add(cycle.cycle);
+      healthy.set(cycle.workerId, peers);
+    }
+  }
+  const complete = [...healthy.values()].filter((set) => set.has("queue") && set.has("recovery"));
+  return worker.availability === "available"
+    ? complete.length > 0
+    : !complete.some((set) => set.has("scheduler"));
+}
 // The Worker row is a projection of the activity included in this report.
 function validWorkerDependency(dependency: Dependency | undefined, worker: SystemHealth["worker"]) {
   if (!dependency) return true; // Port and engine views omit the service row.
@@ -738,6 +764,7 @@ const validHealth = (v: unknown): v is SystemHealth =>
   new Set(v.worker.cycles.map((c) => c.workerId)).size <= 32 &&
   new Set(v.worker.cycles.map((c) => JSON.stringify([c.workerId, c.cycle])))
     .size === v.worker.cycles.length &&
+  validWorkerAvailability(v.worker as SystemHealth["worker"]) &&
   validWorkerDependency(v.dependencies.find((d) => d.id === "worker"), v.worker as SystemHealth["worker"]);
 
 async function transport(

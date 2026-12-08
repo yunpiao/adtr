@@ -15,7 +15,7 @@ const health = (cycles: ReturnType<typeof cycle>[]) => ({
   result: "healthy",
   checkedAt,
   dependencies: [],
-  worker: { availability: "available", checkedAt, cycles, staleAfterSeconds: 90 },
+  worker: { availability: cycles.length ? "available" : "unavailable", checkedAt, cycles, staleAfterSeconds: 90 },
 });
 const signal = () => new AbortController().signal;
 const read = async (rows: ReturnType<typeof cycle>[]) => {
