@@ -294,7 +294,7 @@ function taskListPageValue(
 }
 // The backend returns all events for this task in ID order or rejects an
 // oversized result. Do not sort or truncate a malformed history locally.
-function validTaskTimeline(value: unknown): value is TaskEvent[] {
+function validTaskTimeline(value: unknown, maxAttempts: number): value is TaskEvent[] {
   if (!Array.isArray(value) || value.length > 1000) return false;
   let lastID = 0;
   for (const event of value) {
@@ -305,7 +305,7 @@ function validTaskTimeline(value: unknown): value is TaskEvent[] {
       typeof event.createdAt !== "string" ||
       !validTaskReadTimestamp(event.createdAt) ||
       !taskStates.includes(event.state as TaskState) ||
-      !integer(event.attempt, 0) ||
+      !integer(event.attempt, 0, maxAttempts) ||
       !integer(event.resultVersion, 0)
     )
       return false;
@@ -430,13 +430,16 @@ export const taskAPI = {
       `/detail?${new URLSearchParams({ taskUUID: id, ...(visibility !== "active" ? { visibility } : {}) })}`,
       signal,
     );
-    if (!validTaskVisibilityQuery(visibility) || !object(data) || !validTaskTimeline(data.events))
+    if (!validTaskVisibilityQuery(visibility) || !object(data))
       throw new ApiError("invalid_response");
     assertTask(data.task);
     if (
       data.task.taskUUID !== id ||
       !validTaskReadTimes(data.task) ||
       !validTaskReadAttempt(data.task) ||
+      // The separate timeline query may see a newer attempt than the task
+      // row. Only bind it to maxAttempts, which is immutable in storage.
+      !validTaskTimeline(data.events, data.task.maxAttempts) ||
       (visibility === "active" && data.task.archived) ||
       (visibility === "archived" && !data.task.archived)
     )

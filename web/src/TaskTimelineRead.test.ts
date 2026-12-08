@@ -134,3 +134,25 @@ it("preserves the original request cancellation reason", async () => {
   }));
   await expect(taskAPI.detail(task.taskUUID, controller.signal)).rejects.toBe(reason);
 });
+
+it.each([1, 2, 5])("allows attempt zero and the immutable limit %s, even after a concurrent update", async (maxAttempts) => {
+  const value = {
+    task: { ...task, attempt: 0, resultVersion: 0, maxAttempts },
+    events: [
+      { ...event(3), action: "submitted", state: "queued", attempt: 0, resultVersion: 0 },
+      { ...event(9), action: "started", attempt: maxAttempts, resultVersion: maxAttempts },
+    ],
+  };
+  respond(value);
+  await expect(taskAPI.detail(task.taskUUID, new AbortController().signal)).resolves.toEqual(value);
+});
+
+it.each([1, 2, 5])("rejects any event exceeding the immutable limit %s", async (maxAttempts) => {
+  respond({
+    task: { ...task, maxAttempts },
+    events: [{ ...event(3), attempt: maxAttempts + 1 }, event(9)],
+  });
+  await expect(taskAPI.detail(task.taskUUID, new AbortController().signal)).rejects.toMatchObject({
+    code: "invalid_response",
+  });
+});
