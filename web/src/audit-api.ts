@@ -143,6 +143,9 @@ export function validAuditRow(v: unknown): v is AuditRow {
     typeof v.deletable === "boolean" &&
     integer(v.visibilityVersion) &&
     object(v.availability) &&
+    // The list projection derives these flags from the same SQL columns.
+    v.availability.loginUser === (v.loginUser !== null) &&
+    v.availability.sourceIp === (v.sourceIp !== null) &&
     ["loginUser", "sourceIp", "path", "requestId", "eventResult"].every(
       (k) =>
         typeof (v.availability as Record<string, unknown>)[k] === "boolean",

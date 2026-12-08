@@ -346,7 +346,12 @@ describe("audit transport unit contracts", () => {
   });
   it("accepts explicit historic nulls but rejects malformed row and pagination schemas", async () => {
     override = () =>
-      response(list([row({ loginUser: null, sourceIp: null, userId: null })]));
+      response(list([row({
+        loginUser: null,
+        sourceIp: null,
+        userId: null,
+        availability: { ...row().availability, loginUser: false, sourceIp: false },
+      })]));
     expect((await auditAPI.list("", signal())).List[0].loginUser).toBeNull();
     for (const invalid of [
       { ...list(), List: [row({ ID: "audit.0" })] },
