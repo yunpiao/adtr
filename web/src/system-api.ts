@@ -305,6 +305,8 @@ export const validStorage = (v: unknown): v is StorageView =>
   v.storage.every(
     (x) =>
       storage(x) &&
+      // A sampled page projects rows from the same validated snapshot.
+      (v.observedAt === null || sameObservation(x.observedAt, v.observedAt)) &&
       object(x) &&
       integer(x.alarmPercent, 85, 90) &&
       integer(x.revision) &&
