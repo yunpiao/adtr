@@ -9,7 +9,7 @@ const snapshot = (resultId = "r1"): MessageSnapshot => ({
   items: [{
     messageId: "m1", taskUUID: "t1", type: "task_result", subType: "succeeded",
     title: "original", description: "", scopeKind: "platform", domainId: "",
-    occurredAt: time, ingestedAt: time, read: false, firstReadAt: null,
+    occurredAt: "2026-12-04T23:59:59.999999999Z", ingestedAt: time, read: false, firstReadAt: null,
   }],
 });
 

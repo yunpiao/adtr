@@ -222,11 +222,24 @@ function withinKnownMessageCounts(
   return read <= next.counts.read && unread <= next.counts.unread;
 }
 
+// Apply the server's confirmation-relative default in UTC, preserving the
+// exact fractional instant at both edges (Date.parse itself rounds to ms).
+function messageInstant(value: string): bigint {
+  const key = messageTimeKey(value);
+  return BigInt(Date.parse(key.slice(0, 19) + "Z")) * 1_000_000n +
+    BigInt(key.slice(19));
+}
+const defaultWindowNanoseconds = 168n * 60n * 60n * 1_000_000_000n;
+
 export function matchesMessageQuery(
   value: MessageSnapshot,
   query: MessageQuery,
 ) {
   const body = messageQueryBody(query);
+  const end = messageInstant(body.end ?? value.confirmedAt);
+  const start = body.start
+    ? messageInstant(body.start)
+    : end - defaultWindowNanoseconds;
   return (
     value.total === value.counts[query.readFilter] &&
     value.items.every((row, index) => {
@@ -237,13 +250,8 @@ export function matchesMessageQuery(
         !row.title.includes(query.keyword)
       )
         return false;
-      const time = messageTimeKey(row.occurredAt);
-      if (
-        body.start &&
-        body.end &&
-        (time < messageTimeKey(body.start) || time >= messageTimeKey(body.end))
-      )
-        return false;
+      const time = messageInstant(row.occurredAt);
+      if (time < start || time >= end) return false;
       const previous = value.items[index - 1];
       return !previous || messagePrecedes(previous, row, query.sort);
     })
