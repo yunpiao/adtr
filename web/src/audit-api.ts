@@ -421,6 +421,15 @@ export const auditAPI = {
         v.List.some((row) => row.deleted !== (visibility === "hidden")))
     )
       throw new ApiError("invalid_response");
+    // The SQL query applies both predicates; choices within each list
+    // are alternatives. An omitted list does not constrain that field.
+    const events = new Set(params.getAll("filterEvent"));
+    const types = new Set(params.getAll("logTypeList").map(Number));
+    if (v.List.some(row =>
+      (events.size > 0 && !events.has(row.event)) ||
+      (types.size > 0 && !types.has(row.logType))
+    ))
+      throw new ApiError("invalid_response");
     const sort = params.getAll("createSort");
     if (
       sort.length > 1 ||

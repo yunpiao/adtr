@@ -1822,6 +1822,9 @@ describe("audit page ordinals and keyword draft controls", () => {
           row({
             ID: `auth.${pageIdx + 10}`,
             deleted: query.get("visibility") === "hidden",
+            ...(query.getAll("filterEvent").includes("resource.update")
+              ? { event: "resource.update", logType: 7, logTypeName: "未知" }
+              : {}),
           }),
         ]),
         page: {
