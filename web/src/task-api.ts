@@ -322,7 +322,21 @@ export const taskAPI = {
     const data = await taskTransport(`?${query}`, signal);
     // Bind successful pages to the pagination and row filters sent to the server.
     // Leave malformed requests and other HTTP errors to the existing transport.
+    // URLSearchParams is forgiving; Go rejects bad escapes, unescaped
+    // semicolons and unsupported keys instead of accepting a wildcard query.
+    if (query.startsWith("?") || query.includes(";"))
+      throw new ApiError("invalid_response");
+    try {
+      // A literal encoded U+FFFD is valid; malformed UTF-8 is not.
+      decodeURIComponent(query);
+    } catch {
+      throw new ApiError("invalid_response");
+    }
     const params = new URLSearchParams(query);
+    const listKeys = ["pageIdx", "pageSize", "taskName", "domainId", "state", "visibility"];
+    for (const key of params.keys()) {
+      if (!listKeys.includes(key)) throw new ApiError("invalid_response");
+    }
     const pageIdx = taskListPageValue(params, "pageIdx", 1, 1_000_000);
     const pageSize = taskListPageValue(params, "pageSize", 20, 100);
     // Go accepts at most one nonempty value per explicit filter. A 2xx reply
