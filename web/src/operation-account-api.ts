@@ -333,6 +333,32 @@ function consistentAccountParents(rows: OperationAccount[]): boolean {
   }
   return true;
 }
+// Only validate a successful parent-picker response here. The transport
+// still owns HTTP errors for malformed requests and denied reads.
+function acceptedParentDomainKeyword(query: string): string | null {
+  if (query.startsWith("?") || query.includes(";") || new TextEncoder().encode(query).length > 32768)
+    return null;
+  try {
+    decodeURIComponent(query);
+  } catch {
+    return null;
+  }
+  const params = new URLSearchParams(query);
+  for (const key of params.keys()) {
+    if (key !== "pageIdx" && key !== "pageSize" && key !== "filterKeyword")
+      return null;
+  }
+  const keywords = params.getAll("filterKeyword");
+  const keyword = keywords[0] ?? "";
+  if (
+    keywords.length > 1 ||
+    keyword.includes("\0") ||
+    Array.from(keyword).length > 50 ||
+    new TextEncoder().encode(keyword).length > 200
+  )
+    return null;
+  return keyword;
+}
 export const operationAccountAPI = {
   async list(
     query: string,
@@ -375,7 +401,9 @@ export const operationAccountAPI = {
     signal: AbortSignal,
   ): Promise<AccountDomainList> {
     const data = await transport(`/domains?${query}`, signal);
+    const keyword = acceptedParentDomainKeyword(query);
     if (
+      keyword === null ||
       !object(data) ||
       !exact(data, ["page", "domains", "exhausted"]) ||
       !Array.isArray(data.domains) ||
@@ -390,6 +418,11 @@ export const operationAccountAPI = {
       new Set(data.domains.map((v) => v.domainId)).size !==
         data.domains.length ||
       new Set(data.domains.map((v) => v.domain)).size !== data.domains.length ||
+      // Stored DNS names are lowercase ASCII. Check literal containment
+      // for ASCII keywords with no uppercase letters, so JS does not have
+      // to guess PostgreSQL's locale-specific lower() mapping.
+      (!/[^\x20-\x7E]|[A-Z]/u.test(keyword) &&
+        !data.domains.every((row) => row.domain.includes(keyword))) ||
       !validPage(data.page, data.domains.length, data.exhausted, query)
     )
       return invalid();
