@@ -305,8 +305,11 @@ export const validCurrent = (v: unknown): v is Current =>
 export const validStorage = (v: unknown): v is StorageView =>
   object(v) &&
   v.instance === "local-api" &&
-  // Without a snapshot, StorageTx returns unavailable target placeholders.
-  (v.observedAt !== null || (v.availability === "unavailable" && !v.stale)) &&
+  // StorageTx copies Current's envelope; metric-level states belong to rows.
+  (v.availability === "available"
+    ? v.observedAt !== null && v.stale === false
+    : v.availability === "unavailable" &&
+      (v.observedAt !== null || v.stale === false)) &&
   Array.isArray(v.storage) &&
   v.storage.length <= 50 &&
   v.storage.every(
@@ -334,7 +337,6 @@ export const validStorage = (v: unknown): v is StorageView =>
   integer(v.pageSize, 1, 50) &&
   (v.reason === undefined || typeof v.reason === "string") &&
   typeof v.stale === "boolean" &&
-  available(v.availability) &&
   nullableDate(v.observedAt) &&
   date(v.checkedAt);
 function matchesHistoryGaps(
