@@ -122,6 +122,26 @@ it("keeps draft separate and pages only the original result", async () => {
       ),
   ).toBe(true);
 });
+it("restores the applied draft without creating or rereading a fixed result", async () => {
+  await mount(true);
+  const keyword = screen.getByLabelText("关键词");
+  fireEvent.change(keyword, { target: { value: "Health" } });
+  await confirm();
+  expect(screen.getByText("result-1")).toBeInTheDocument();
+
+  fireEvent.change(keyword, { target: { value: "not confirmed" } });
+  fireEvent.change(screen.getByLabelText("每页条数"), {
+    target: { value: "50" },
+  });
+  const callsBefore = vi.mocked(fetch).mock.calls.length;
+  fireEvent.click(screen.getByRole("button", { name: "恢复上次确认的筛选" }));
+  expect(keyword).toHaveValue("Health");
+  expect(screen.getByLabelText("每页条数")).toHaveValue("20");
+  expect(screen.queryByText(/筛选草稿已改变/)).not.toBeInTheDocument();
+  expect(screen.getByText("result-1")).toBeInTheDocument();
+  expect(postCount()).toBe(1);
+  expect(vi.mocked(fetch).mock.calls).toHaveLength(callsBefore);
+});
 it("locks rapid duplicate confirms", async () => {
   let done!: (value: Response) => void;
   query = () => new Promise((r) => (done = r));

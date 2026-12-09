@@ -462,10 +462,20 @@ function MessageSession({ profile, sessionChanged }: Props) {
               小时。每次确认创建一份新快照，10 分钟有效，每用户最多 8
               份活动快照。
             </p>
-            {dirty && (
-              <p className="message-draft" role="status">
-                筛选草稿已改变，当前结果仍使用上次确认的筛选。
-              </p>
+            {dirty && applied && (
+              <div>
+                <p className="message-draft" role="status">
+                  筛选草稿已改变，当前结果仍使用上次确认的筛选。
+                </p>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={!!busy}
+                  onClick={() => setDraft(applied)}
+                >
+                  恢复上次确认的筛选
+                </button>
+              </div>
             )}
           </form>
           {busy && (
