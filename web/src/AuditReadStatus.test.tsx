@@ -1,3 +1,4 @@
+import { auditTypeChoices } from "./audit-types-test-fixture";
 import { useLayoutEffect } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -267,7 +268,7 @@ describe("real reader and workspace recovery", () => {
               ),
             });
           if (path === "/api/audit/types")
-            return response({ events: [], List: [] });
+            return response({ events: [], List: auditTypeChoices() });
           if (path === "/api/audit") {
             listReads++;
             return denied ? new Response("", { status }) : response(list());

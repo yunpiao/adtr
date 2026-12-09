@@ -499,11 +499,14 @@ export const auditAPI = {
       !object(v) ||
       !strings(v.events) ||
       !Array.isArray(v.List) ||
+      // TypesTx emits all nine choices, even without matching events.
+      v.List.length !== 9 ||
       !v.List.every(
         (x) =>
           object(x) &&
           integer(x.logType, 1, 9) &&
           typeof x.logTypeName === "string" &&
+          x.logTypeName.trim() !== "" &&
           strings(x.eventNameList),
       )
     )

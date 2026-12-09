@@ -8,7 +8,10 @@ const category = (logType: number, ...eventNameList: string[]) => ({
 });
 const valid = {
   events: ["other", "shared"],
-  List: [category(7, "other", "shared"), category(8), category(9, "shared")],
+  List: Array.from({ length: 9 }, (_, index) => {
+    const type = index + 1;
+    return category(type, ...(type === 7 ? ["other", "shared"] : type === 9 ? ["shared"] : []));
+  }),
 };
 afterEach(() => vi.unstubAllGlobals());
 
@@ -28,7 +31,11 @@ it.each([
 
 it.each([
   { ...valid, List: [...valid.List, category(7, "other")] },
-  { ...valid, List: [category(7, "other", "other"), category(9, "shared")] },
+  { ...valid, List: valid.List.map(x => x.logType === 7 ? category(7, "other", "other", "shared") : x) },
+  { ...valid, List: valid.List.map(x => x.logType === 8 ? category(7) : x) },
+  { ...valid, List: valid.List.filter(x => x.logType !== 8) },
+  { events: [], List: [] },
+  { ...valid, List: valid.List.map(x => x.logType === 8 ? { ...x, logTypeName: " " } : x) },
   { ...valid, events: ["other", "shared", "shared"] },
   { ...valid, events: ["other", "shared", "extra"] },
   { ...valid, events: ["other"] },

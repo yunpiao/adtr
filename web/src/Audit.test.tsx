@@ -1,3 +1,4 @@
+import { auditTypeChoices } from "./audit-types-test-fixture";
 import { revealNavigation } from "./test-navigation";
 // Synthetic DOM/transport unit fixtures only. These tests do not replace a real
 // browser -> authenticated API -> PostgreSQL -> worker -> XLSX acceptance run.
@@ -234,14 +235,7 @@ beforeEach(() => {
     if (path === "/api/audit/types")
       return response({
         events: ["login", "resource.update"],
-        List: [
-          {
-            logType: 7,
-            logTypeName: "资产",
-            eventNameList: ["resource.update"],
-          },
-          { logType: 9, logTypeName: "系统设置", eventNameList: ["login"] },
-        ],
+        List: auditTypeChoices({ 7: ["resource.update"], 9: ["login"] }),
       });
     if (path === "/api/audit/columns") return response(catalogue());
     if (path === "/api/audit/exports")
@@ -1412,10 +1406,7 @@ describe("audit stale-data and pagination regressions", () => {
       url === "/api/audit/types" && eventAbsent
         ? response({
             events: ["resource.update"],
-            List: [
-              { logType: 7, logTypeName: "资产", eventNameList: ["resource.update"] },
-              { logType: 9, logTypeName: "系统设置", eventNameList: [] },
-            ],
+            List: auditTypeChoices({ 7: ["resource.update"] }),
           })
         : undefined;
     await start();

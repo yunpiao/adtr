@@ -1,3 +1,4 @@
+import { auditTypeChoices } from "./audit-types-test-fixture";
 // Synthetic DOM and transport regression evidence only. The real worker/XLSX
 // browser flow remains in e2e/audit.spec.ts and requires PostgreSQL.
 import { StrictMode } from "react";
@@ -155,7 +156,7 @@ beforeEach(() => {
     if (url.startsWith("/api/audit/exports/history"))
       return response(history());
     if (url.startsWith("/api/audit/exports/detail")) return response(detail());
-    if (url === "/api/audit/types") return response({ events: [], List: [] });
+    if (url === "/api/audit/types") return response({ events: [], List: auditTypeChoices() });
     if (url.startsWith("/api/audit?"))
       return response({
         page: { pageIdx: 1, pageSize: 20, total: 0, totalPage: 0 },
