@@ -57,6 +57,17 @@ const kind = {
   maxAttempts: 5,
   timeoutSeconds: 30,
 };
+const mockSourceState = {
+  queued: "PENDING",
+  running: "STARTED",
+  retry_wait: "RETRY",
+  cancel_requested: "STARTED",
+  succeeded: "SUCCESS",
+  failed: "FAILURE",
+  partial_failed: "FAILURE",
+  dead_letter: "FAILURE",
+  cancelled: "REVOKED",
+} satisfies Record<TaskState, string>;
 const task = (
   state: TaskState = "queued",
   id = "00000000-0000-4000-8000-000000000001",
@@ -66,7 +77,7 @@ const task = (
   domainId: "platform",
   payloadVersion: 1,
   state,
-  sourceState: state === "succeeded" ? "SUCCESS" : "PENDING",
+  sourceState: mockSourceState[state],
   error: "",
   createdAt: "2026-10-07T00:00:00Z",
   updatedAt: "2026-10-07T00:00:01Z",

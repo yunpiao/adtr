@@ -6,7 +6,7 @@ const now = "2024-02-29T23:59:59.123456789Z";
 function task() {
   const value = {
     taskUUID: id, taskName: "example", domainId: "platform", state: "retry_wait",
-    payloadVersion: 1, sourceState: "RETRY_WAIT", error: "", parentTaskUUID: "",
+    payloadVersion: 1, sourceState: "RETRY", error: "", parentTaskUUID: "",
     createdAt: now, updatedAt: now, terminalAt: null as string | null,
     nextAttemptAt: "2024-03-01T01:00:00+01:00" as string | undefined,
     attempt: 1, maxAttempts: 3, progress: 50, resultVersion: 0,
@@ -40,7 +40,7 @@ it("preserves nullable terminalAt and omitted nextAttemptAt", async () => {
 it("preserves a non-null terminal timestamp", async () => {
   const row = task();
   delete row.nextAttemptAt;
-  const value = { task: { ...row, state: "failed", terminalAt: "2000-02-29T00:00:00Z" }, events: [] };
+  const value = { task: { ...row, state: "failed", sourceState: "FAILURE", terminalAt: "2000-02-29T00:00:00Z" }, events: [] };
   await expect(read(value)).resolves.toEqual(value);
 });
 for (const [field, malformed] of [
@@ -74,6 +74,6 @@ it.each(["queued", "running", "retry_wait", "cancel_requested"])(
 it("keeps a terminal legacy row whose completion time could not be backfilled", async () => {
   const row = task();
   delete row.nextAttemptAt;
-  const value = { task: { ...row, state: "dead_letter", terminalAt: null }, events: [] };
+  const value = { task: { ...row, state: "dead_letter", sourceState: "FAILURE", terminalAt: null }, events: [] };
   await expect(read(value)).resolves.toEqual(value);
 });

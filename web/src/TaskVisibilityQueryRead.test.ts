@@ -6,7 +6,7 @@ const now = "2024-02-29T23:59:59.123456789Z";
 function task() {
   const value = {
     taskUUID: id, taskName: "example", domainId: "platform", state: "retry_wait",
-    payloadVersion: 1, sourceState: "RETRY_WAIT", error: "", parentTaskUUID: "",
+    payloadVersion: 1, sourceState: "RETRY", error: "", parentTaskUUID: "",
     createdAt: now, updatedAt: now, terminalAt: null as string | null,
     nextAttemptAt: "2024-03-01T01:00:00+01:00" as string | undefined,
     attempt: 1, maxAttempts: 3, progress: 50, resultVersion: 0,

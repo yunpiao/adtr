@@ -34,13 +34,24 @@ import { discardMaintenanceIntent } from "./maintenance-intent";
 const firstID = "10000000-0000-4000-8000-000000000001";
 const secondID = "10000000-0000-4000-8000-000000000002";
 const namespace = "adtr.task-navigation";
+const mockSourceState = {
+  queued: "PENDING",
+  running: "STARTED",
+  retry_wait: "RETRY",
+  cancel_requested: "STARTED",
+  succeeded: "SUCCESS",
+  failed: "FAILURE",
+  partial_failed: "FAILURE",
+  dead_letter: "FAILURE",
+  cancelled: "REVOKED",
+} satisfies Record<Task["state"], string>;
 const task = (id = firstID, extra: Partial<Task> = {}): Task => ({
   taskUUID: id,
   taskName: "infrastructure.health",
   domainId: "platform",
   payloadVersion: 1,
   state: "succeeded",
-  sourceState: "SUCCESS",
+  sourceState: mockSourceState[extra.state ?? "succeeded"],
   error: "",
   createdAt: "2026-10-10T00:00:00Z",
   updatedAt: "2026-10-10T00:00:01Z",
@@ -913,7 +924,7 @@ describe("safe navigation state excludes forms and private response bytes", () =
         ? response({
             task: task(firstID, {
               state: "running",
-              sourceState: "RUNNING",
+              sourceState: "STARTED",
               terminalAt: null,
               result: { marker: "private-response-marker" },
               cursor: { marker: "private-cursor-marker" },

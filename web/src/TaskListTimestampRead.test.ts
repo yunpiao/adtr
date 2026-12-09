@@ -8,7 +8,7 @@ const row: Task = {
   domainId: "platform",
   payloadVersion: 1,
   state: "queued",
-  sourceState: "queued",
+  sourceState: "PENDING",
   error: "",
   createdAt: "2024-02-29T10:00:00.123456789+09:00",
   updatedAt: "2024-02-29T01:00:01.1Z",
@@ -58,7 +58,7 @@ describe("task list timestamp read", () => {
     const terminal: Task = {
       ...row,
       taskUUID: "terminal",
-      state: "succeeded",
+      state: "succeeded", sourceState: "SUCCESS",
       terminalAt: "2024-02-29T10:00:02.000000001+09:00",
     };
     const waiting: Task = {
@@ -80,12 +80,12 @@ describe("task list timestamp read", () => {
 });
 
 it("rejects a later nonterminal row with completion evidence", async () => {
-  const later: Task = { ...row, taskUUID: "later", state: "running", terminalAt: row.updatedAt };
+  const later: Task = { ...row, taskUUID: "later", state: "running", sourceState: "STARTED", terminalAt: row.updatedAt };
   await expect(request(page([row, later]))).rejects.toMatchObject({ code: "invalid_response" });
 });
 
 it("keeps a legacy terminal row without a backfillable completion time", async () => {
-  const legacy: Task = { ...row, taskUUID: "legacy", state: "cancelled" };
+  const legacy: Task = { ...row, taskUUID: "legacy", state: "cancelled", sourceState: "REVOKED" };
   const value = page([row, legacy]);
   await expect(request(value)).resolves.toEqual(value);
 });

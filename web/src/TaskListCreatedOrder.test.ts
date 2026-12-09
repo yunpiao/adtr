@@ -7,7 +7,7 @@ const task: Task = {
   domainId: "platform",
   payloadVersion: 1,
   state: "succeeded",
-  sourceState: "succeeded",
+  sourceState: "SUCCESS",
   error: "",
   createdAt: "2026-12-01T00:00:00Z",
   updatedAt: "2026-12-01T00:00:01Z",

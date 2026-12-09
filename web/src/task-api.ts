@@ -179,6 +179,19 @@ export function validTask(value: unknown): value is Task {
       typeof value.nextAttemptAt === "string")
   );
 }
+// scanTask derives this legacy status from the same row's state.
+const taskReadSource = {
+  queued: "PENDING",
+  running: "STARTED",
+  retry_wait: "RETRY",
+  cancel_requested: "STARTED",
+  succeeded: "SUCCESS",
+  failed: "FAILURE",
+  partial_failed: "FAILURE",
+  dead_letter: "FAILURE",
+  cancelled: "REVOKED",
+} satisfies Record<TaskState, string>;
+
 // Read records and events project Go time.Time values. Date.parse alone normalizes
 // nonexistent dates and 24:00; keep the original RFC3339Nano text intact.
 function validTaskReadTimestamp(value: string): boolean {
@@ -373,6 +386,7 @@ export const taskAPI = {
         (task) =>
           validTask(task) &&
           validTaskReadTimes(task) &&
+          task.sourceState === taskReadSource[task.state] &&
           validTaskReadAttempt(task) &&
           (!taskName || task.taskName === taskName) &&
           (!domainId || task.domainId === domainId) &&
@@ -436,6 +450,7 @@ export const taskAPI = {
     if (
       data.task.taskUUID !== id ||
       !validTaskReadTimes(data.task) ||
+      data.task.sourceState !== taskReadSource[data.task.state] ||
       !validTaskReadAttempt(data.task) ||
       // The separate timeline query may see a newer attempt than the task
       // row. Only bind it to maxAttempts, which is immutable in storage.

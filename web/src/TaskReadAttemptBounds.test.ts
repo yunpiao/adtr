@@ -4,7 +4,7 @@ import { taskAPI } from "./task-api";
 const at = "2026-12-07T00:00:00Z";
 const id = "fixture-task";
 const row = { taskUUID: id, taskName: "system.health-check", domainId: "", payloadVersion: 1,
-  state: "queued", sourceState: "Queued", error: "", createdAt: at, updatedAt: at,
+  state: "queued", sourceState: "PENDING", error: "", createdAt: at, updatedAt: at,
   progress: 0, resultVersion: 0, result: {}, cursor: {}, parentTaskUUID: "",
   terminalAt: null, archived: false, visibilityVersion: 0,
 };
