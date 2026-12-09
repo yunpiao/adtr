@@ -272,6 +272,26 @@ describe("actual keyword input does not silently change confirmed queries", () =
     await settle();
     expect(JSON.parse(posts()[0][1]!.body as string).keyword).toBe(replacement);
   });
+  it("does not submit or replace the previous result for an isolated surrogate", async () => {
+    await mount();
+    fireEvent.click(screen.getByRole("button", { name: "确认查询" }));
+    await settle();
+    expect(screen.getByText("synthetic-result")).toBeInTheDocument();
+    fireEvent.change(field(), { target: { value: "malformed\uD800" } });
+    fireEvent.click(screen.getByRole("button", { name: "确认查询" }));
+    await settle();
+    expect(posts()).toHaveLength(1);
+    expect(screen.getByRole("alert")).toHaveTextContent("无法原样发送的字符");
+    expect(screen.getByText("synthetic-result")).toBeInTheDocument();
+
+    fireEvent.change(field(), { target: { value: "corrected🙂\uFFFD" } });
+    reply = async () => json(empty("corrected-result"));
+    fireEvent.click(screen.getByRole("button", { name: "确认查询" }));
+    await settle();
+    expect(posts()).toHaveLength(2);
+    expect(JSON.parse(posts()[1][1]!.body as string).keyword).toBe("corrected🙂\uFFFD");
+    expect(screen.getByText("corrected-result")).toBeInTheDocument();
+  });
   it("invalid draft keeps the previous confirmed result until a valid confirmation", async () => {
     await mount();
     fireEvent.click(screen.getByRole("button", { name: "确认查询" }));

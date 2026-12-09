@@ -53,6 +53,10 @@ export function messageQueryBody(query: MessageQuery) {
     (start && messageTimeKey(start) >= messageTimeKey(end))
   )
     throw new ApiError("invalid_message_time");
+  // JSON can carry isolated surrogate escapes, but they are not Unicode
+  // scalar values and may be replaced when the server decodes the keyword.
+  if (typeof query.keyword === "string" && /[\uD800-\uDFFF]/u.test(query.keyword))
+    throw new ApiError("invalid_message_keyword");
   if (
     ![20, 50, 100, 200].includes(query.limit) ||
     !["all", "unread", "read"].includes(query.readFilter) ||
