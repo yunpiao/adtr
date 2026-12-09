@@ -1,3 +1,4 @@
+import { storagePageRecovery } from "./system-storage-page";
 import { useRef, useState } from "react";
 import { fixedHistoryWindow } from "./system-history-window";
 import "./system-soc.css";
@@ -913,6 +914,7 @@ function StorageList({
     context.sessionChanged,
     15000,
   );
+  const recoveryPage = read.data ? storagePageRecovery(read.data) : null;
   return (
     <>
       <h3>API 运行环境存储</h3>
@@ -1022,7 +1024,23 @@ function StorageList({
             </table>
           </div>
           {read.data.storage.length === 0 && (
-            <p role="status">此页没有已登记存储目标。</p>
+            <p role="status">
+              {recoveryPage === null
+                ? "此页没有已登记存储目标。"
+                : read.data.total === 0
+                  ? "当前没有已登记存储目标，可返回第一页。"
+                  : "此页超出已登记存储目标范围，可返回最后一页。"}
+            </p>
+          )}
+          {recoveryPage !== null && (
+            <button
+              type="button"
+              className="secondary"
+              disabled={read.busy}
+              onClick={() => changePage(recoveryPage)}
+            >
+              {read.data.total === 0 ? "返回第一页存储" : "返回最后一页存储"}
+            </button>
           )}
           <div className="pagination">
             <span>

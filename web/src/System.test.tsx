@@ -1671,6 +1671,36 @@ describe("system health interface", () => {
     expect(calls("/storage/settings")).toHaveLength(0);
     expect(screen.getByRole("alert")).toHaveTextContent("85–90");
   });
+  it.each([
+    [1, "返回最后一页存储", /超出已登记存储目标范围/],
+    [0, "返回第一页存储", /当前没有已登记存储目标/],
+  ] as const)("recovers a storage page after the registered list shrinks to %s", async (remaining, action, message) => {
+    let total = 21;
+    override = (url) => {
+      if (!url.startsWith("/api/system/storage?")) return undefined;
+      const params = new URL(url, "https://example.invalid").searchParams;
+      const page = Number(params.get("page")), pageSize = Number(params.get("pageSize"));
+      const offset = (page - 1) * pageSize;
+      const rows = Array.from({ length: Math.max(0, Math.min(pageSize, total - offset)) }, (_, i) => ({
+        ...disk, id: `disk-${offset + i + 1}`, mount: `/synthetic/disk-${offset + i + 1}`,
+      }));
+      return response({ ...storage(), page, pageSize, total, storage: rows });
+    };
+    await start();
+    click("存储管理");
+    await screen.findByRole("rowheader", { name: "disk-1" });
+    click("下一页存储");
+    await screen.findByRole("rowheader", { name: "disk-21" });
+    total = remaining;
+    click("刷新存储状态");
+    expect(await screen.findByText(message)).toBeVisible();
+    click(action);
+    await screen.findByText(`共 ${remaining} 条 · 第 1 页`);
+    const params = new URL(calls("/storage").at(-1)![0], "https://example.invalid").searchParams;
+    expect(params.get("page")).toBe("1");
+    expect(params.get("pageSize")).toBe("20");
+    expect(calls("/storage/settings")).toHaveLength(0);
+  });
   it("discards late mutation after cancel and refetches instead of reopening", async () => {
     let release!: (r: Response) => void;
     override = (url) =>
