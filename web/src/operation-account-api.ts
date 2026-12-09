@@ -333,21 +333,23 @@ function consistentAccountParents(rows: OperationAccount[]): boolean {
   }
   return true;
 }
-// Only validate a successful parent-picker response here. The transport
-// still owns HTTP errors for malformed requests and denied reads.
-function acceptedParentDomainKeyword(query: string): string | null {
-  if (query.startsWith("?") || query.includes(";") || new TextEncoder().encode(query).length > 32768)
+// Parse only after the transport succeeds. HTTP denials and explicit
+// unsupported-filter errors still take precedence.
+function accountReadQuery(query: string): URLSearchParams | null {
+  if (
+    query.startsWith("?") ||
+    query.includes(";") ||
+    new TextEncoder().encode(query).length > 32768
+  )
     return null;
   try {
     decodeURIComponent(query);
   } catch {
     return null;
   }
-  const params = new URLSearchParams(query);
-  for (const key of params.keys()) {
-    if (key !== "pageIdx" && key !== "pageSize" && key !== "filterKeyword")
-      return null;
-  }
+  return new URLSearchParams(query);
+}
+function accountReadKeyword(params: URLSearchParams): string | null {
   const keywords = params.getAll("filterKeyword");
   const keyword = keywords[0] ?? "";
   if (
@@ -358,6 +360,50 @@ function acceptedParentDomainKeyword(query: string): string | null {
   )
     return null;
   return keyword;
+}
+function acceptedParentDomainKeyword(query: string): string | null {
+  const params = accountReadQuery(query);
+  if (!params) return null;
+  for (const key of params.keys()) {
+    if (key !== "pageIdx" && key !== "pageSize" && key !== "filterKeyword")
+      return null;
+  }
+  return accountReadKeyword(params);
+}
+function acceptedAccountDomains(query: string): Set<string> | null {
+  const params = accountReadQuery(query);
+  if (!params || accountReadKeyword(params) === null) return null;
+  for (const key of params.keys()) {
+    // Go returns 422 for any status filter; the only successful plaintext
+    // flag is the legacy, explicitly disabled value 0.
+    if (!["pageIdx", "pageSize", "filterDomain", "filterKeyword", "isPlaintext"].includes(key))
+      return null;
+  }
+  const plaintext = params.getAll("isPlaintext");
+  if (plaintext.length > 1 || (plaintext.length === 1 && plaintext[0] !== "0"))
+    return null;
+  const domains = new Set<string>();
+  for (const value of params.getAll("filterDomain")) {
+    if (/[^A-Za-z0-9.-]/u.test(value)) return null;
+    const domain = value.toLowerCase().replace(/\.$/u, "");
+    const labels = domain.split(".");
+    if (
+      domain.length > 253 ||
+      labels.length < 2 ||
+      labels.some(label =>
+        !label || label.length > 63 || label.startsWith("-") || label.endsWith("-")
+      ) ||
+      // netip rejects only actual IPv4 addresses here. Numeric DNS labels
+      // with leading zeroes or out-of-range octets are not IPv4 literals.
+      (labels.length === 4 && labels.every(label =>
+        /^(?:0|[1-9][0-9]{0,2})$/u.test(label) && Number(label) <= 255
+      ))
+    )
+      return null;
+    domains.add(domain);
+    if (domains.size > 100) return null;
+  }
+  return domains;
 }
 export const operationAccountAPI = {
   async list(
@@ -372,16 +418,12 @@ export const operationAccountAPI = {
       undefined,
       actor,
     );
-    // The server applies an exact canonical-domain filter, independently of
-    // keyword matching and pagination count drift.
-    const requestedDomains = new Set(
-      new URLSearchParams(query).getAll("filterDomain").map((domain) =>
-        domain
-          .replace(/[A-Z]/gu, (letter) => letter.toLowerCase())
-          .replace(/\.$/u, ""),
-      ),
-    );
+    // Validate the successful query shape and its canonical-domain filter.
+    // Keyword matching still uses the database's own collation and count drift
+    // between the independent COUNT and page statements remains valid.
+    const requestedDomains = acceptedAccountDomains(query);
     if (
+      requestedDomains === null ||
       !object(data) ||
       !exact(data, ["page", "List", "exhausted"]) ||
       !Array.isArray(data.List) ||
