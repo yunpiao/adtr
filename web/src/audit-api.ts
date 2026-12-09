@@ -514,10 +514,13 @@ export const auditAPI = {
     const types = v as unknown as AuditTypes;
     const groups = new Set<number>();
     const groupedEvents = new Set<string>();
-    // TypesTx builds the flat event list from the same distinct
-    // (log type, event) rows. An event may appear in multiple groups.
+    let pairs = 0;
+    // TypesTx counts distinct (log type, event) pairs, not just event names.
+    // It returns a 422 rather than a partial catalogue above 1,000 pairs.
     for (const group of types.List) {
+      pairs += group.eventNameList.length;
       if (
+        pairs > 1000 ||
         groups.has(group.logType) ||
         new Set(group.eventNameList).size !== group.eventNameList.length
       )
