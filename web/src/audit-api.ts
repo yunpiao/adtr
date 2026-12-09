@@ -701,6 +701,8 @@ export function auditError(error: unknown) {
       "请选择 1 至 8 个已登记的导出列；不能留空、重复或使用未知列。",
     export_too_large: "导出超过 100,000 条上限，请缩小筛选范围后重新创建导出。",
     result_too_large: "结果超过允许上限，请缩小筛选范围或使用分页。",
+    metadata_too_large:
+      "当前授权范围内的审计类型与事件组合超过 1,000 对，服务器未返回候选项。请联系管理员核对。",
     protected_audit_event: "隐藏和恢复的控制审计记录受到保护，不能隐藏。",
     visibility_unchanged: "记录可见性已经改变，请刷新列表核对；没有重复执行。",
     export_snapshot_changed:
