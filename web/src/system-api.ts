@@ -947,6 +947,12 @@ export function systemError(error: unknown) {
 
 export function systemReadError(error: unknown) {
   if (error instanceof ApiError) {
+    // A gateway may return a JSON error code that does not describe the
+    // denial. Keep the explicit password-change instruction when present.
+    if (error.code === "password_change_required") return systemError(error);
+    if (error.status === 401) return accessMessages.unauthenticated;
+    if (error.status === 403)
+      return systemError(new ApiError("forbidden", 403));
     if (error.code === "network")
       return "读取系统健康数据时连接中断，已清除旧数据。请检查连接后刷新。";
     if (error.code === "invalid_response")
