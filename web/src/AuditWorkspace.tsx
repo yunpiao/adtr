@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { AuditRecordDetails, AuditResult } from "./audit-presentation";
+import { auditListEmptyState } from "./audit-list-empty";
 import "./audit-soc.css";
 import { ApiError, type Profile } from "./api";
 import { accessRequest, validText, type Permission } from "./access-api";
@@ -288,6 +289,14 @@ function AuditList({
     setSelected([]);
     setExpanded([]);
   };
+  const changePage = (page: number) => {
+    clearSelection();
+    setPage(page);
+  };
+  const emptyState = read.data
+    ? auditListEmptyState(read.data.List.length, read.data.page)
+    : null;
+  const recoveryPage = emptyState?.returnPage;
   return (
     <section className="audit-list-panel" aria-label="审计查询工作区">
       <div className="audit-list-heading">
@@ -658,17 +667,26 @@ function AuditList({
               </tbody>
             </table>
           </div>
-          {read.data.List.length === 0 && (
-            <p role="status">没有符合筛选条件的审计记录。</p>
+          {emptyState && (
+            <>
+              <p role="status">{emptyState.message}</p>
+              {recoveryPage !== undefined && (
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={read.busy}
+                  onClick={() => changePage(recoveryPage)}
+                >
+                  {emptyState.action}
+                </button>
+              )}
+            </>
           )}
           <Pagination
             page={read.data.page}
             exhausted={read.data.exhausted}
             busy={read.busy}
-            change={(page) => {
-              clearSelection();
-              setPage(page);
-            }}
+            change={changePage}
           />
         </>
       )}

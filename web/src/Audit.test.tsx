@@ -1986,6 +1986,38 @@ describe("audit page ordinals and keyword draft controls", () => {
     );
   });
 
+  it("returns from a later audit page when all matches disappear", async () => {
+    let total = 11;
+    override = (url) => {
+      if (!url.startsWith("/api/audit?")) return;
+      const params = new URL(url, "https://example.invalid").searchParams;
+      return response(auditPageFixture(
+        Number(params.get("pageIdx")),
+        Number(params.get("pageSize")),
+        total,
+        row({ ID: params.get("pageIdx") === "2" ? "auth.11" : "auth.1" }),
+      ));
+    };
+    await start();
+    fill("审计关键词", "synthetic-user");
+    fill("每页审计数", "10");
+    click("筛选审计");
+    await waitFor(() => expect(screen.getByRole("button", { name: "下一页" })).toBeEnabled());
+    click("下一页");
+    const selected = await screen.findByRole("checkbox", { name: "选择 auth.11" });
+    fireEvent.click(selected);
+    total = 0;
+    click("刷新审计列表");
+    const first = await screen.findByRole("button", { name: "返回第一页" });
+    const query = new URL(calls("").at(-1)![0], "https://example.invalid");
+    expect(query.searchParams.get("pageIdx")).toBe("2");
+    fireEvent.click(first);
+    await screen.findByText("没有符合筛选条件的审计记录。");
+    query.searchParams.set("pageIdx", "1");
+    expect(new URL(calls("").at(-1)![0], "https://example.invalid").search).toBe(query.search);
+    expect(screen.queryByRole("button", { name: "返回第一页" })).not.toBeInTheDocument();
+  });
+
   it("leaves no ordinal or private row after an empty result or actor switch with an ignored late response", async () => {
     const mounted = await start();
     expectPageOrdinals(["auth.1"]);
