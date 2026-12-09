@@ -998,6 +998,34 @@ describe("system health interface", () => {
     ).not.toBeInTheDocument();
     expect(screen.getByText(/不代表 PostgreSQL 数据盘/)).toBeVisible();
   });
+  it("distinguishes registered storage before its first sample from sampled capacity", async () => {
+    const unsampled: StorageItem = {
+      ...disk, source: "statfs", reason: "no_samples",
+      observedAt: "0001-01-01T00:00:00Z", fs: "", availability: "unavailable",
+      percent: null, totalBytes: null, usedBytes: null, freeBytes: null,
+      reservedBytes: null, alarmExceeded: null,
+    };
+    let pending = true;
+    override = (url) =>
+      url.startsWith("/api/system/storage?") && pending
+        ? response({
+            ...storage(unsampled),
+            availability: "unavailable", observedAt: null, reason: "no_samples",
+          })
+        : undefined;
+    await start();
+    click("存储管理");
+    const row = await screen.findByRole("row", { name: /runtime-root/ });
+    expect(within(row).getByText(/尚未采样/)).toBeVisible();
+    expect(within(row).queryByText(/0001-01-01/)).not.toBeInTheDocument();
+    expect(within(row).getByText(/85%/)).toBeVisible();
+    pending = false;
+    click("系统信息");
+    click("存储管理");
+    const sampled = await screen.findByRole("row", { name: /runtime-root/ });
+    expect(within(sampled).getByText(/2026-10-07T08:00:00/)).toBeVisible();
+    expect(within(sampled).queryByText(/尚未采样/)).not.toBeInTheDocument();
+  });
   it("uses explicit history windows, real gaps, actual decimal values and stops stale query replies", async () => {
     await start();
     click("资源与历史");

@@ -1001,7 +1001,9 @@ function StorageList({
                       <small className="block">
                         {item.source} · {item.scope}
                         <br />
-                        {utc(item.observedAt)}
+                        {read.data!.observedAt === null
+                          ? "尚未采样"
+                          : utc(item.observedAt)}
                         {item.reason ? ` · ${item.reason}` : ""}
                       </small>
                     </td>
