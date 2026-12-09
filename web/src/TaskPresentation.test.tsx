@@ -91,6 +91,27 @@ describe("task fact presentation", () => {
     expect(document.querySelector("script")).toBeNull();
     expect(document.body).not.toHaveTextContent("操作者");
   });
+  it.each([
+    ["recovered", "已从原任务创建恢复任务", "queued"],
+    ["kind_rejected", "任务类型未登记，本次未开始执行", "failed"],
+    ["retry_queued", "已重新排队，等待下一次尝试", "queued"],
+    ["authorization_rejected", "执行前授权核验未通过", "failed"],
+    ["attempts_exhausted", "已达到业务尝试上限", "dead_letter"],
+    ["authorization_stop_requested", "授权已失效，已请求停止执行", "cancel_requested"],
+    ["lease_recovered", "已处理过期执行租约", "retry_wait"],
+  ] as const)("explains %s while retaining the server record", (action, label, state) => {
+    render(
+      <TaskTimeline events={[{
+        id: 40, action, state, attempt: 2, resultVersion: 7,
+        createdAt: "2026-10-10T12:00:00Z",
+      }]} />,
+    );
+    const row = screen.getByRole("listitem");
+    expect(within(row).getByText(label)).toBeVisible();
+    expect(within(row).getByText(action)).toBeVisible();
+    expect(row).toHaveTextContent(state);
+    expect(row).toHaveTextContent("尝试 2 · 结果版本 7");
+  });
   it("labels cancellation and an ended attempt without claiming the retrying task ended", () => {
     render(
       <TaskTimeline

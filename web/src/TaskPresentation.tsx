@@ -149,6 +149,13 @@ const eventLabels: Record<string, string> = {
   finished: "本次尝试已结束",
   cancel_requested: "取消请求已登记",
   cancelled: "取消已确认",
+  recovered: "已从原任务创建恢复任务",
+  kind_rejected: "任务类型未登记，本次未开始执行",
+  retry_queued: "已重新排队，等待下一次尝试",
+  authorization_rejected: "执行前授权核验未通过",
+  attempts_exhausted: "已达到业务尝试上限",
+  authorization_stop_requested: "授权已失效，已请求停止执行",
+  lease_recovered: "已处理过期执行租约",
   "completed-with-cancel-race": "取消与完成竞争后结束",
 };
 export function TaskTimeline({ events }: { events: TaskEvent[] }) {
