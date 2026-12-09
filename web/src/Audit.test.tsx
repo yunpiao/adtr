@@ -68,7 +68,7 @@ const row = (changes: Partial<AuditRow> = {}): AuditRow => ({
   },
   deleted: false,
   deletable: true,
-  visibilityVersion: 0,
+  visibilityVersion: changes.deleted ? 1 : 0,
   ...changes,
 });
 const task = (

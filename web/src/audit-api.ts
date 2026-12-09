@@ -437,6 +437,10 @@ export const auditAPI = {
     // most one row. The UI uses the full source-qualified ID for selection.
     if (new Set(v.List.map((row) => row.ID)).size !== v.List.length)
       throw new ApiError("invalid_response");
+    // A missing visibility join projects hidden=false and version=0.
+    // Restored records can remain visible with a positive version.
+    if (v.List.some((row) => row.deleted && row.visibilityVersion === 0))
+      throw new ApiError("invalid_response");
     const visibilityValues = params.getAll("visibility");
     const visibility = visibilityValues[0] ?? "visible";
     if (
