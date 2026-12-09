@@ -110,22 +110,38 @@ const listFor = (url: string, rows?: AuditRow[]) => {
   const params = new URL(url, "http://localhost").searchParams;
   const visibility = params.get("visibility") ?? "visible";
   const start = params.get("startTm"), end = params.get("endTm");
-  const data = list(
-    list(rows).List.filter(
-      (row) =>
-        (visibility === "all" || row.deleted === (visibility === "hidden")) &&
-        (start === null || Date.parse(row.CreateTm) >= Date.parse(start)) &&
-        (end === null || Date.parse(row.CreateTm) < Date.parse(end)),
-    ),
+  const matched = list(rows).List.filter(
+    (row) =>
+      (visibility === "all" || row.deleted === (visibility === "hidden")) &&
+      (start === null || Date.parse(row.CreateTm) >= Date.parse(start)) &&
+      (end === null || Date.parse(row.CreateTm) < Date.parse(end)),
   );
+  const pageIdx = Number(params.get("pageIdx") ?? 1);
+  const pageSize = Number(params.get("pageSize") ?? 20);
+  const limit = pageSize === -1 ? 1001 : pageSize;
+  const totalPage = Math.ceil(matched.length / limit);
   return {
-    ...data,
-    page: {
-      ...data.page,
-      pageIdx: Number(params.get("pageIdx") ?? 1),
-      pageSize: Number(params.get("pageSize") ?? 20),
-    },
+    List: matched.slice((pageIdx - 1) * limit, pageIdx * limit),
+    page: { pageIdx, pageSize, total: matched.length, totalPage },
+    exhausted: pageIdx >= totalPage,
   };
+};
+// A synthetic page with an explicit first row used by the DOM assertions.
+// Additional rows share its filter fields, but retain distinct IDs and times.
+const auditPageFixture = (
+  pageIdx: number, pageSize: number, total: number,
+  first = row(), ascending = false,
+) => {
+  const totalPage = Math.ceil(total / pageSize);
+  const count = Math.max(0, Math.min(pageSize, total - (pageIdx - 1) * pageSize));
+  const List = Array.from({ length: count }, (_, i) =>
+    i === 0 ? first : {
+      ...first,
+      ID: `auth.${1000 + pageIdx * pageSize + i}`,
+      CreateTm: new Date(Date.parse(first.CreateTm) + (ascending ? i : -i)).toISOString(),
+    },
+  );
+  return { List, page: { pageIdx, pageSize, total, totalPage }, exhausted: pageIdx >= totalPage };
 };
 const detail = (
   state: TaskState = "succeeded",
@@ -375,10 +391,7 @@ describe("audit transport unit contracts", () => {
   it("rejects mismatched audit pages instead of displaying their rows", async () => {
     const form = emptyFilter();
     const request = auditQuery(form, 2, 50);
-    override = () => {
-      const data = listFor("/api/audit?" + request);
-      return response({ ...data, page: { ...data.page, total: 51, totalPage: 2 } });
-    };
+    override = () => response(auditPageFixture(2, 50, 51));
     await expect(auditAPI.list(request, signal())).resolves.toMatchObject({
       page: { pageIdx: 2, pageSize: 50 },
     });
@@ -1366,16 +1379,7 @@ describe("audit stale-data and pagination regressions", () => {
       const query = new URLSearchParams(url.split("?")[1]);
       const pageIdx = Number(query.get("pageIdx"));
       const pageSize = Number(query.get("pageSize"));
-      return response({
-        ...list(),
-        page: {
-          pageIdx,
-          pageSize,
-          total: 11,
-          totalPage: Math.ceil(11 / pageSize),
-        },
-        exhausted: pageIdx * pageSize >= 11,
-      });
+      return response(auditPageFixture(pageIdx, pageSize, 11));
     };
     await start();
     fill("每页审计数", "10");
@@ -1520,18 +1524,14 @@ describe("SOC audit presentation and inline record lifecycle", () => {
   it("uses authorized page counts and expands only the list fields without another read", async () => {
     override = (url) =>
       url.startsWith("/api/audit?")
-        ? response({
-            ...list(),
-            page: { pageIdx: 1, pageSize: 20, total: 45, totalPage: 3 },
-            exhausted: false,
-          })
+        ? response(auditPageFixture(1, 20, 45))
         : undefined;
     await start();
     expect(screen.getByLabelText("审计查询结果摘要")).toHaveTextContent(
       "匹配 45 条",
     );
     expect(screen.getByLabelText("审计查询结果摘要")).toHaveTextContent(
-      "本页 1 条",
+      "本页 20 条",
     );
     const requests = fetcher.mock.calls.length;
     const toggle = screen.getByRole("button", { name: "查看元数据 auth.1" });
@@ -1597,18 +1597,11 @@ describe("SOC audit presentation and inline record lifecycle", () => {
   it("clears expansion on paging even if the next page includes the same ID", async () => {
     override = (url) =>
       url.startsWith("/api/audit?")
-        ? response({
-            ...list(),
-            page: {
-              pageIdx: Number(
-                new URL(url, "http://localhost").searchParams.get("pageIdx"),
-              ),
-              pageSize: 20,
-              total: 45,
-              totalPage: 3,
-            },
-            exhausted: false,
-          })
+        ? response(auditPageFixture(
+            Number(new URL(url, "http://localhost").searchParams.get("pageIdx")),
+            20,
+            45,
+          ))
         : undefined;
     await start();
     click("查看元数据 auth.1");
@@ -1821,24 +1814,17 @@ describe("audit page ordinals and keyword draft controls", () => {
       const query = new URLSearchParams(url.split("?")[1]);
       const pageIdx = Number(query.get("pageIdx"));
       const pageSize = Number(query.get("pageSize"));
-      return response({
-        ...list([
-          row({
-            ID: `auth.${pageIdx + 10}`,
-            deleted: query.get("visibility") === "hidden",
-            ...(query.getAll("filterEvent").includes("resource.update")
-              ? { event: "resource.update", logType: 7, logTypeName: "未知" }
-              : {}),
-          }),
-        ]),
-        page: {
-          pageIdx,
-          pageSize,
-          total: 21,
-          totalPage: Math.ceil(21 / pageSize),
-        },
-        exhausted: pageIdx * pageSize >= 21,
-      });
+      return response(auditPageFixture(
+        pageIdx, pageSize, 21,
+        row({
+          ID: `auth.${pageIdx + 10}`,
+          deleted: query.get("visibility") === "hidden",
+          ...(query.getAll("filterEvent").includes("resource.update")
+            ? { event: "resource.update", logType: 7, logTypeName: "未知" }
+            : {}),
+        }),
+        query.get("createSort") === "1",
+      ));
     };
     await start();
     fill("审计关键词", "applied");
@@ -1891,7 +1877,7 @@ describe("audit page ordinals and keyword draft controls", () => {
     expect(screen.getByLabelText("审计查询结果摘要")).toHaveTextContent(
       "未隐藏记录",
     );
-    expectPageOrdinals(["auth.12"]);
+    expectPageOrdinals(auditPageFixture(2, 10, 21, row({ ID: "auth.12" })).List.map((item) => item.ID));
     expect(
       screen.getByRole("checkbox", { name: "选择 auth.12" }),
     ).toBeChecked();

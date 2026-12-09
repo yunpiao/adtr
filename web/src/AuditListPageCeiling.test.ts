@@ -35,7 +35,12 @@ it.each([
   ["past all-mode budget", 1, -1, 1000, 1001, false],
   ["past all-mode count", 1, -1, 5, 6, false],
   ["large valid coordinates", 1000000, 100, 100000000, 100, true],
-  ["short page is not newly rejected", 1, 20, 45, 1, true],
+  ["rejects short first page", 1, 20, 45, 1, false],
+  ["rejects missing interior page", 2, 20, 45, 0, false],
+  ["rejects short final page", 3, 20, 45, 4, false],
+  ["rejects short all-results page", 1, -1, 3, 2, false],
+  ["rejects all-results count beyond 1000", 1, -1, 1001, 1001, false],
+  ["empty all-results page", 1, -1, 0, 0, true],
 ] as const)("%s", async (_label, pageIdx, pageSize, total, count, accepted) => {
   const totalPage = Math.ceil(total / (pageSize === -1 ? 1001 : pageSize));
   const payload = {
