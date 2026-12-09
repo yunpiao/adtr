@@ -241,6 +241,26 @@ it("locates on the fixed result and focuses the message", async () => {
   );
   expect(postCount()).toBe(1);
 });
+it("asks to correct an invalid locate ID without offering an identical retry", async () => {
+  await mount();
+  await confirm();
+  const field = screen.getByLabelText("消息 ID 定位");
+  fireEvent.change(field, { target: { value: "health / 1" } });
+  const before = vi.mocked(fetch).mock.calls.length;
+  fireEvent.click(screen.getByRole("button", { name: "定位" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("请填写有效消息 ID");
+  expect(vi.mocked(fetch).mock.calls).toHaveLength(before);
+  expect(screen.queryByRole("button", { name: "重试原结果读取" })).not.toBeInTheDocument();
+  expect(screen.getByRole("article", { name: "消息 health-1" })).toBeVisible();
+
+  fireEvent.change(field, { target: { value: "health-1" } });
+  fireEvent.click(screen.getByRole("button", { name: "定位" }));
+  await waitFor(() =>
+    expect(screen.getByRole("article", { name: "消息 health-1" })).toHaveFocus(),
+  );
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(postCount()).toBe(1);
+});
 it("reports locate miss without changing page or creating query", async () => {
   locate = () =>
     json({ resultId: "result-1", found: false, index: -1, page: 0 });

@@ -3,6 +3,7 @@ import { ApiError, type Profile } from "./api";
 import { accessRequest, errorText, type Permission } from "./access-api";
 import {
   messageAPI,
+  messageID,
   messageOperations,
   type MessageSnapshot,
 } from "./message-api";
@@ -231,6 +232,13 @@ function MessageSession({ profile, sessionChanged }: Props) {
       (intent.kind === "locate" && !gate?.[1])
     )
       return;
+    // Invalid input needs correction, not another read of the same snapshot.
+    if (intent.kind === "locate" && !messageID(intent.id)) {
+      setError(messageError(new ApiError("invalid_message_id")));
+      setNotice("");
+      setRetry(undefined);
+      return;
+    }
     invalidate();
     const token = generation.current,
       ctrl = new AbortController();
