@@ -433,6 +433,10 @@ export const auditAPI = {
       typeof v.exhausted !== "boolean"
     )
       throw new ApiError("invalid_response");
+    // Each source projects its own primary key and visibility joins at
+    // most one row. The UI uses the full source-qualified ID for selection.
+    if (new Set(v.List.map((row) => row.ID)).size !== v.List.length)
+      throw new ApiError("invalid_response");
     const visibilityValues = params.getAll("visibility");
     const visibility = visibilityValues[0] ?? "visible";
     if (
