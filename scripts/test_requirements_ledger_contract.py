@@ -455,10 +455,24 @@ class RequirementsLedgerContract(unittest.TestCase):
                         self.assertEqual(result.stdout, "")
                         self.assertEqual(result.stderr, f"Requirements: {feature['id']}: {message}\n")
 
+    def test_evidence_notes_reject_formatting_only_placeholders(self):
+        for field, message in (
+            ("verified", "invalid verified evidence"),
+            ("remaining", "invalid remaining gates"),
+        ):
+            for note in ("\x00", " \u200b\ufeff ", "\u200d\ufe0f\u0301", "\u202a\u202c"):
+                with self.subTest(field=field, note=repr(note)):
+                    def mutate(ledger):
+                        feature = next(f for f in ledger["features"] if f["status"] == "implemented_verified_slice")
+                        # A valid neighboring note must not mask a blank entry.
+                        feature["evidence"][field] = ["Valid note", note]
+
+                    self.assert_rejected(mutate, message)
+
     def test_evidence_notes_keep_valid_unicode_and_punctuation(self):
         ledger = json.loads(CATALOG.read_bytes())
         feature = next(f for f in ledger["features"] if f["status"] == "implemented_verified_slice")
-        feature["evidence"]["verified"] = ["已核对 🔍 Caffè", " preserves\tline\n spacing "]
+        feature["evidence"]["verified"] = ["已核对 🔍 Caffè", " preserves\tline\n spacing ", "\u2067עברית\u2069", "👩\u200d💻", "—"]
         feature["evidence"]["remaining"] = ["保留 验收 e\u0301"]
         for ascii_only in (False, True):
             raw = json.dumps(ledger, ensure_ascii=ascii_only).encode("utf-8")

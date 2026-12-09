@@ -3,6 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import unicodedata
 
 
 def require(valid, message):
@@ -30,10 +31,12 @@ def matches(pattern, value):
 
 
 def clean_notes(value):
-    # JSON escapes can decode to isolated surrogates even when the file is
-    # valid UTF-8. Evidence must remain readable as Unicode text.
+    # Reject formatting-only notes without changing meaningful Unicode.
+    # Escaped isolated surrogates are invalid anywhere in an evidence note.
     return isinstance(value, list) and all(
-        isinstance(note, str) and note.strip() and not re.search(r"[\ud800-\udfff]", note)
+        isinstance(note, str)
+        and not re.search(r"[\ud800-\udfff]", note)
+        and any(unicodedata.category(char)[0] in "LNPS" for char in note)
         for note in value
     )
 
