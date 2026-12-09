@@ -349,17 +349,20 @@ function accountReadQuery(query: string): URLSearchParams | null {
   }
   return new URLSearchParams(query);
 }
+// Check before URLSearchParams can replace an isolated surrogate with U+FFFD.
+export function validOperationAccountKeyword(value: string): boolean {
+  return (
+    !/[\u0000\uD800-\uDFFF]/u.test(value) &&
+    Array.from(value).length <= 50 &&
+    new TextEncoder().encode(value).length <= 200
+  );
+}
 function accountReadKeyword(params: URLSearchParams): string | null {
   const keywords = params.getAll("filterKeyword");
   const keyword = keywords[0] ?? "";
-  if (
-    keywords.length > 1 ||
-    keyword.includes("\0") ||
-    Array.from(keyword).length > 50 ||
-    new TextEncoder().encode(keyword).length > 200
-  )
-    return null;
-  return keyword;
+  return keywords.length <= 1 && validOperationAccountKeyword(keyword)
+    ? keyword
+    : null;
 }
 function acceptedParentDomainKeyword(query: string): string | null {
   const params = accountReadQuery(query);

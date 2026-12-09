@@ -891,6 +891,26 @@ describe("operation account permissions and lifecycle", () => {
     expect(document.body.textContent).not.toContain("SECRET");
     expect(screen.queryByText(/没有可选的已授权域/)).not.toBeInTheDocument();
   });
+  it("keeps the current list when a keyword cannot be encoded without changing it", async () => {
+    await start();
+    const before = calls(base).length;
+    fill("域名或登记标签关键词", "broken\uD800");
+    click("查询操作账户");
+    expect(await screen.findByRole("alert")).toHaveTextContent("关键词须为有效文本");
+    expect(calls(base)).toHaveLength(before);
+    expect(screen.getByRole("button", { name: "查看 部署凭据" })).toBeVisible();
+  });
+  it("keeps the current domain choices when the search keyword is invalid", async () => {
+    await start();
+    click("新增操作账户");
+    await screen.findByRole("button", { name: "选择 synthetic.invalid" });
+    const before = calls(`${base}/domains`).length;
+    fill("查找所属域", "broken\uDFFF");
+    click("查找域");
+    expect(await screen.findByRole("alert")).toHaveTextContent("域关键词须为有效文本");
+    expect(calls(`${base}/domains`)).toHaveLength(before);
+    expect(screen.getByRole("button", { name: "选择 synthetic.invalid" })).toBeVisible();
+  });
   it("keeps a picker search miss distinct from missing domain authorization", async () => {
     override = (url) => {
       if (!url.startsWith(`${base}/domains?`)) return;

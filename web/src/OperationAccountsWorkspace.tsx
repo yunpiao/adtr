@@ -22,6 +22,7 @@ import { validADPair, validDNS } from "./domain-api";
 import { useTaskRead, useTaskMutation } from "./task-common";
 import {
   operationAccountAPI,
+  validOperationAccountKeyword,
   operationAccountError,
   operationAccountOperations,
   validAccountLabel,
@@ -353,7 +354,7 @@ function AccountList({
             ? filters.filterDomain.split(/[\s,]+/u)
             : [];
           if (
-            Array.from(filters.filterKeyword).length > 50 ||
+            !validOperationAccountKeyword(filters.filterKeyword) ||
             domains.length > 100 ||
             domains.some(
               (value) =>
@@ -362,7 +363,7 @@ function AccountList({
             )
           ) {
             setError(
-              "关键词最多 50 个字符；域名须为小写完整 DNS 名称，最多 100 项。",
+              "关键词须为有效文本，最多 50 个字符且不含 NUL；域名须为小写完整 DNS 名称，最多 100 项。",
             );
             return;
           }
@@ -534,8 +535,8 @@ function DomainPicker({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (Array.from(keyword).length > 50) {
-            setError("域关键词最多 50 个字符。");
+          if (!validOperationAccountKeyword(keyword)) {
+            setError("域关键词须为有效文本，最多 50 个字符且不含 NUL。");
             return;
           }
           setError("");
