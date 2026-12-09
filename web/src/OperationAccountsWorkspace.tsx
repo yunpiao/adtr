@@ -14,6 +14,7 @@ import {
   getProof,
   readValues,
 } from "./access-common";
+import { operationAccountEmptyMessage } from "./operation-account-list";
 import { validADPair, validDNS } from "./domain-api";
 import { useTaskRead, useTaskMutation } from "./task-common";
 import {
@@ -325,6 +326,9 @@ function AccountList({
     () => false,
     operationAccountError,
   );
+  const emptyMessage = read.data
+    ? operationAccountEmptyMessage(read.data, applied)
+    : null;
   return (
     <>
       <div className="actions">
@@ -410,8 +414,8 @@ function AccountList({
       {read.busy && <p role="status">正在读取操作账户…</p>}
       {read.data && (
         <>
-          {read.data.List.length === 0 ? (
-            <p role="status">当前筛选下没有获授权的操作账户。</p>
+          {emptyMessage !== null ? (
+            <p role="status">{emptyMessage}</p>
           ) : (
             <div className="table-scroll">
               <table>

@@ -759,8 +759,14 @@ describe("operation account permissions and lifecycle", () => {
     );
     override = (url) =>
       url.startsWith(`${base}?`) ? response(list([])) : undefined;
+    click("刷新操作账户");
+    await screen.findByText("没有符合当前筛选条件的操作账户。");
+    // Editing a draft does not change the reason for the displayed result.
+    fill("域名或登记标签关键词", "");
+    fill("所属域筛选", "");
+    expect(screen.getByText("没有符合当前筛选条件的操作账户。")).toBeVisible();
     click("重置筛选");
-    await screen.findByText("当前筛选下没有获授权的操作账户。");
+    await screen.findByText("没有获授权的操作账户。");
     expect(calls(base).at(-1)![0]).not.toContain("filterKeyword");
     expect(screen.queryByLabelText("连接状态")).not.toBeInTheDocument();
     expect(screen.queryByText("导出")).not.toBeInTheDocument();
@@ -775,7 +781,7 @@ describe("operation account permissions and lifecycle", () => {
     );
     await screen.findByText("租户已过期，暂不能管理操作账户。");
     expect(
-      screen.queryByText("当前筛选下没有获授权的操作账户。"),
+      screen.queryByText("没有获授权的操作账户。"),
     ).not.toBeInTheDocument();
   });
   it("keeps the original intent across receipt authentication loss for the same actor", async () => {
@@ -838,6 +844,31 @@ describe("operation account permissions and lifecycle", () => {
     click("查询操作账户");
     await screen.findByRole("button", { name: "查看 Row 1-0" });
     expect(calls(base).at(-1)![0]).toContain("pageIdx=1");
+  });
+  it("keeps navigation available when the later page becomes empty", async () => {
+    let shrunk = false;
+    override = (url) => {
+      if (!url.startsWith(`${base}?`)) return;
+      const index = Number(new URL(url, "https://example.invalid").searchParams.get("pageIdx"));
+      if (index > 1) shrunk = true;
+      if (!shrunk)
+        return response({
+          page: { pageIdx: 1, pageSize: 20, total: 21, totalPage: 2 },
+          List: Array.from({ length: 20 }, (_, i) => account({ accountId: `seed-${i}` })),
+          exhausted: false,
+        });
+      return response({
+        page: { pageIdx: index, pageSize: 20, total: 0, totalPage: 0 },
+        List: [],
+        exhausted: true,
+      });
+    };
+    await start();
+    click("下一页");
+    await screen.findByText("当前页没有操作账户，可返回上一页或刷新列表。");
+    expect(screen.queryByText("没有获授权的操作账户。", { exact: true })).not.toBeInTheDocument();
+    click("上一页");
+    await screen.findByText("没有获授权的操作账户。", { exact: true });
   });
   it("shows a scoped empty picker and safe errors without enabling a free-form parent ID", async () => {
     await start();
