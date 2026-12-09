@@ -891,6 +891,31 @@ describe("operation account permissions and lifecycle", () => {
     expect(document.body.textContent).not.toContain("SECRET");
     expect(screen.queryByText(/没有可选的已授权域/)).not.toBeInTheDocument();
   });
+  it("keeps a picker search miss distinct from missing domain authorization", async () => {
+    override = (url) => {
+      if (!url.startsWith(`${base}/domains?`)) return;
+      const keyword = new URL(url, "https://example.invalid").searchParams.get("filterKeyword");
+      return keyword
+        ? response({ page: page(0), domains: [], exhausted: true })
+        : response({
+            page: page(1),
+            domains: [{ domainId, domain: "synthetic.invalid", revision }],
+            exhausted: true,
+          });
+    };
+    await start();
+    click("新增操作账户");
+    await screen.findByRole("button", { name: "选择 synthetic.invalid" });
+    fill("查找所属域", "no-match");
+    click("查找域");
+    await screen.findByText("没有符合当前搜索条件的可选域。");
+    expect(screen.queryByText(/没有可选的已授权域/)).not.toBeInTheDocument();
+    fill("查找所属域", "");
+    expect(screen.getByText("没有符合当前搜索条件的可选域。")).toBeVisible();
+    click("查找域");
+    await screen.findByRole("button", { name: "选择 synthetic.invalid" });
+    expect(screen.queryByText("没有符合当前搜索条件的可选域。")).not.toBeInTheDocument();
+  });
   it("clears rejected proof and credential inputs before a same-key explicit retry", async () => {
     await create();
     pair();

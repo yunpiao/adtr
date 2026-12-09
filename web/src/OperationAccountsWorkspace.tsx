@@ -14,7 +14,10 @@ import {
   getProof,
   readValues,
 } from "./access-common";
-import { operationAccountEmptyMessage } from "./operation-account-list";
+import {
+  operationAccountEmptyMessage,
+  operationDomainEmptyMessage,
+} from "./operation-account-list";
 import { validADPair, validDNS } from "./domain-api";
 import { useTaskRead, useTaskMutation } from "./task-common";
 import {
@@ -521,6 +524,9 @@ function DomainPicker({
     () => false,
     operationAccountError,
   );
+  const emptyMessage = read.data
+    ? operationDomainEmptyMessage(read.data, applied)
+    : null;
   return (
     <section>
       <h3>选择已授权的域</h3>
@@ -549,10 +555,8 @@ function DomainPicker({
       {read.busy && <p role="status">正在读取可选域…</p>}
       {read.data && (
         <>
-          {read.data.domains.length === 0 ? (
-            <p role="status">
-              没有可选的已授权域。请先完成域连接登记和显式资源分配。
-            </p>
+          {emptyMessage !== null ? (
+            <p role="status">{emptyMessage}</p>
           ) : (
             <ul>
               {read.data.domains.map((domain) => (
