@@ -459,9 +459,26 @@ describe("task workspace", () => {
     previous.searchParams.set("pageIdx", "1");
     expect(recovered.search).toBe(previous.search);
 
+    total = 11;
+    click("刷新任务列表");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "下一页" })).toBeEnabled(),
+    );
+    click("下一页");
+    await screen.findByRole("button", {
+      name: "详情 00000000-0000-4000-8000-000000000011",
+    });
     total = 0;
     click("刷新任务列表");
+    const returnFirst = await screen.findByRole("button", {
+      name: "返回第一页任务",
+    });
+    const zeroPage = new URL(calls("").at(-1)![0], "http://localhost");
+    expect(zeroPage.searchParams.get("pageIdx")).toBe("2");
+    fireEvent.click(returnFirst);
     expect(await screen.findByText("没有符合条件的任务。")).toBeVisible();
+    zeroPage.searchParams.set("pageIdx", "1");
+    expect(new URL(calls("").at(-1)![0], "http://localhost").search).toBe(zeroPage.search);
     expect(screen.queryByRole("button", { name: "返回最后一页任务" })).toBeNull();
   });
   it("renders actual result and cancellation race, then stops polling at terminal", async () => {
