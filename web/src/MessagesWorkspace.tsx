@@ -39,6 +39,10 @@ function messageError(error: unknown, query = false) {
       return "本次查询超出扫描预算，未返回部分结果。请缩小开始与结束时间范围；关键词不能减少扫描预算。";
     if (error.code === "invalid_message_time")
       return "请同时填写有效的 UTC 开始与结束时间，且开始早于结束；也可同时留空查询确认前 168 小时。";
+    if (error.status === 0 && error.code === "message_keyword_too_large")
+      return "标题关键词超过 16,000 字节。请缩短关键词后再确认；本次未发送查询。";
+    if (error.status === 0 && error.code === "message_query_body_too_large")
+      return "查询编码后超过 32 KiB。请缩短关键词或移除需转义的字符后再确认；本次未发送查询。";
     if (error.code === "invalid_message_keyword")
       return "标题关键词包含无法原样发送的字符。请删掉该字符或重新粘贴后再确认。";
     if (error.code === "invalid_message_id")

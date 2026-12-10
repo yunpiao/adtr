@@ -65,10 +65,11 @@ export function messageQueryBody(query: MessageQuery) {
     !["all", "unread", "read"].includes(query.readFilter) ||
     !["asc", "desc"].includes(query.sort) ||
     (query.subType !== "" && !messageSubTypes.includes(query.subType)) ||
-    typeof query.keyword !== "string" ||
-    new TextEncoder().encode(query.keyword).length > 16000
+    typeof query.keyword !== "string"
   )
     throw new ApiError("invalid_input");
+  if (new TextEncoder().encode(query.keyword).length > 16000)
+    throw new ApiError("message_keyword_too_large");
   const body = {
     types: ["task_result"],
     subTypes: query.subType
@@ -84,6 +85,6 @@ export function messageQueryBody(query: MessageQuery) {
   // JSON escaping can exceed the HTTP body budget even when the raw keyword
   // fits its UTF-8 budget. Reject before creating a non-idempotent snapshot.
   if (new TextEncoder().encode(JSON.stringify(body)).length > 32768)
-    throw new ApiError("invalid_input");
+    throw new ApiError("message_query_body_too_large");
   return body;
 }

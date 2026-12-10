@@ -74,12 +74,12 @@ const legal = [
   ["exact HTTP JSON budget", atWireSize(32768)],
 ] as const;
 const oversized = [
-  ["ASCII 16001 bytes", "A".repeat(16001)],
-  ["astral 16004 bytes", "😀".repeat(4001)],
-  ["CJK 16002 bytes", "中".repeat(5334)],
-  ["mixed 16001 bytes", "😀".repeat(4000) + "x"],
-  ["escaped 32769 wire bytes", atWireSize(32769)],
-  ["6000 controls expand beyond HTTP budget", "\u0000".repeat(6000)],
+  ["ASCII 16001 bytes", "A".repeat(16001), "message_keyword_too_large"],
+  ["astral 16004 bytes", "😀".repeat(4001), "message_keyword_too_large"],
+  ["CJK 16002 bytes", "中".repeat(5334), "message_keyword_too_large"],
+  ["mixed 16001 bytes", "😀".repeat(4000) + "x", "message_keyword_too_large"],
+  ["escaped 32769 wire bytes", atWireSize(32769), "message_query_body_too_large"],
+  ["6000 controls expand beyond HTTP budget", "\u0000".repeat(6000), "message_query_body_too_large"],
 ] as const;
 const empty = (resultId = "synthetic-result"): MessageSnapshot => ({
   ...sampleSnapshot(),
@@ -157,14 +157,14 @@ describe("message query budgets use raw UTF-8 and complete serialized JSON", () 
   });
   it.each(oversized)(
     "rejects %s before transport, not by truncation",
-    async (_label, keyword) => {
+    async (_label, keyword, code) => {
       await expect(
         messageAPI.query(
           query(keyword),
           profile.csrfToken,
           new AbortController().signal,
         ),
-      ).rejects.toMatchObject({ code: "invalid_input" });
+      ).rejects.toMatchObject({ code });
       expect(posts()).toHaveLength(0);
       expect(query(keyword).keyword).toBe(keyword);
     },
@@ -223,14 +223,16 @@ describe("actual keyword input does not silently change confirmed queries", () =
   );
   it.each(oversized)(
     "retains %s for correction and sends no truncated request",
-    async (_label, keyword) => {
+    async (_label, keyword, code) => {
       await mount();
       await paste(keyword);
       expect(field()).toHaveValue(keyword);
       fireEvent.click(screen.getByRole("button", { name: "确认查询" }));
       await settle();
       expect(posts()).toHaveLength(0);
-      expect(screen.getByRole("alert")).toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        code === "message_keyword_too_large" ? "16,000 字节" : "32 KiB",
+      );
       expect(field()).toHaveValue(keyword);
       const u = user();
       await u.clear(field());
