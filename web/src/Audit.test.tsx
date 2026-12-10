@@ -1400,6 +1400,28 @@ describe("audit stale-data and pagination regressions", () => {
     );
     expect(calls("").at(-1)![0]).toContain("keyword=narrowed");
   });
+  it("recovers an oversized all-records query without discarding its confirmed filters", async () => {
+    override = (url) =>
+      url.startsWith("/api/audit?") && url.includes("pageSize=-1")
+        ? response({ error: "result_too_large" }, 422)
+        : undefined;
+    await start();
+    fill("审计关键词", "synthetic");
+    choose("审计事件筛选", ["login"]);
+    fill("每页审计数", "-1");
+    click("筛选审计");
+    const recovery = await screen.findByRole("button", { name: "改用每页 20 条" });
+    expect(screen.getByRole("alert")).toHaveTextContent("结果超过允许上限");
+    fireEvent.click(recovery);
+    await screen.findByRole("table", { name: "操作审计记录" });
+    const query = new URLSearchParams(calls("").at(-1)![0].split("?")[1]);
+    expect(query.get("pageIdx")).toBe("1");
+    expect(query.get("pageSize")).toBe("20");
+    expect(query.get("keyword")).toBe("synthetic");
+    expect(query.getAll("filterEvent")).toEqual(["login"]);
+    expect(screen.getByLabelText("每页审计数", { exact: true })).toHaveValue("20");
+    expect(screen.queryByRole("button", { name: "改用每页 20 条" })).not.toBeInTheDocument();
+  });
   it("submits the exact event value even when option labels collapse spaces", async () => {
     const exact = "login  audit";
     const events = ["login audit", exact];

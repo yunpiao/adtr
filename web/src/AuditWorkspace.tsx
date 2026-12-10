@@ -265,6 +265,7 @@ function AuditList({
     [expanded, setExpanded] = useState<string[]>([]),
     [formError, setError] = useState("");
   const keywordInput = useRef<HTMLInputElement>(null);
+  const pageSizeInput = useRef<HTMLSelectElement>(null);
   const query = auditQuery(filter, pageIdx, pageSize);
   const read = useAuditRead(
     query,
@@ -452,7 +453,7 @@ function AuditList({
               </select>
             </Field>
             <Field label="每页审计数">
-              <select name="pageSize" defaultValue={pageSize}>
+              <select ref={pageSizeInput} name="pageSize" defaultValue={pageSize}>
                 {[10, 20, 30, 40, 50, 100].map((n) => (
                   <option key={n}>{n}</option>
                 ))}
@@ -522,6 +523,21 @@ function AuditList({
         </p>
       )}
       <ErrorNotice error={formError || read.error || types.error} />
+      {!read.busy && pageSize === -1 && read.failure?.status === 422 && read.failure.code === "result_too_large" && (
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => {
+            setError("");
+            clearSelection();
+            setPage(1);
+            setSize(20);
+            if (pageSizeInput.current) pageSizeInput.current.value = "20";
+          }}
+        >
+          改用每页 20 条
+        </button>
+      )}
       {read.busy && <p role="status">正在读取审计记录…</p>}
       {read.data && !read.busy && (
         <>

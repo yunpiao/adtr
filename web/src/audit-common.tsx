@@ -32,8 +32,9 @@ export function useAuditRead<T>(
     key: string;
     data: T | null;
     error: string;
+    failure: { code: string; status: number } | null;
     busy: boolean;
-  }>({ key, data: null, error: "", busy: true });
+  }>({ key, data: null, error: "", failure: null, busy: true });
   const [revision, setRevision] = useState(0);
   const callbacks = useRef({ key, revision, load, sessionChanged, poll });
   // An uncommitted render must not redirect a scheduled read. Publish the
@@ -53,6 +54,7 @@ export function useAuditRead<T>(
       key,
       data: previous.key === key ? previous.data : null,
       error: "",
+      failure: null,
       busy: true,
     }));
     async function read() {
@@ -60,7 +62,7 @@ export function useAuditRead<T>(
       try {
         const value = await callbacks.current.load(controller.signal);
         if (!isCurrentRead()) return;
-        setResult({ key, data: value, error: "", busy: false });
+        setResult({ key, data: value, error: "", failure: null, busy: false });
         if (callbacks.current.poll(value)) timer = setTimeout(read, 1000);
       } catch (error) {
         if (!isCurrentRead()) return;
@@ -70,6 +72,9 @@ export function useAuditRead<T>(
           key,
           data: null,
           error: changed && previous.key === key ? previous.error : message,
+          failure: !changed && error instanceof ApiError
+            ? { code: error.code, status: error.status }
+            : null,
           busy: false,
         }));
         if (changed) callbacks.current.sessionChanged();
@@ -90,6 +95,7 @@ export function useAuditRead<T>(
   return {
     data: current ? result.data : null,
     error: current ? result.error : "",
+    failure: current ? result.failure : null,
     busy: !current || result.busy,
     refresh: () => setRevision((n) => n + 1),
   };
