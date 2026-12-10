@@ -28,14 +28,15 @@ export function useAuditRead<T>(
   sessionChanged: () => void,
   poll: (value: T) => boolean = () => false,
 ) {
+  const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{
     key: string;
+    revision: number;
     data: T | null;
     error: string;
     failure: { code: string; status: number } | null;
     busy: boolean;
-  }>({ key, data: null, error: "", failure: null, busy: true });
-  const [revision, setRevision] = useState(0);
+  }>({ key, revision, data: null, error: "", failure: null, busy: true });
   const callbacks = useRef({ key, revision, load, sessionChanged, poll });
   // An uncommitted render must not redirect a scheduled read. Publish the
   // handlers at commit, before the previous passive read is torn down.
@@ -52,6 +53,7 @@ export function useAuditRead<T>(
       callbacks.current.revision === revision;
     setResult((previous) => ({
       key,
+      revision,
       data: previous.key === key ? previous.data : null,
       error: "",
       failure: null,
@@ -62,7 +64,7 @@ export function useAuditRead<T>(
       try {
         const value = await callbacks.current.load(controller.signal);
         if (!isCurrentRead()) return;
-        setResult({ key, data: value, error: "", failure: null, busy: false });
+        setResult({ key, revision, data: value, error: "", failure: null, busy: false });
         if (callbacks.current.poll(value)) timer = setTimeout(read, 1000);
       } catch (error) {
         if (!isCurrentRead()) return;
@@ -70,8 +72,11 @@ export function useAuditRead<T>(
         const message = changed ? "" : auditReadError(error);
         setResult((previous) => ({
           key,
+          revision,
           data: null,
-          error: changed && previous.key === key ? previous.error : message,
+          error: changed && previous.key === key && previous.revision === revision
+            ? previous.error
+            : message,
           failure: !changed && error instanceof ApiError
             ? { code: error.code, status: error.status }
             : null,
@@ -88,12 +93,13 @@ export function useAuditRead<T>(
       controller.abort();
     };
   }, [key, revision]);
-  // Stamp rows, errors and their busy flag in the same state update. A
-  // render of a new query must not expose a previous query's result, even
-  // before the passive effect runs or while its first update is pending.
-  const current = result.key === key;
+  // A refresh invalidates actions based on the last error before the next
+  // passive effect runs. Keep same-query data for consumers that need it
+  // while refreshing; data from a different query stays hidden.
+  const sameKey = result.key === key;
+  const current = sameKey && result.revision === revision;
   return {
-    data: current ? result.data : null,
+    data: sameKey ? result.data : null,
     error: current ? result.error : "",
     failure: current ? result.failure : null,
     busy: !current || result.busy,
