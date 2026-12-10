@@ -149,6 +149,7 @@ function MessageSession({ profile, sessionChanged }: Props) {
     setApplied(undefined);
     setHighlight("");
     setRetry(undefined);
+    setNotice("");
     setBusy(null);
     setGate(null);
   };
@@ -171,6 +172,7 @@ function MessageSession({ profile, sessionChanged }: Props) {
       setApplied(undefined);
       setHighlight("");
       setRetry(undefined);
+      setNotice("");
       return;
     }
     if (!isQuery && intent) setRetry(intent);

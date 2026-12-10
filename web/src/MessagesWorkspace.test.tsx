@@ -31,7 +31,8 @@ const profile: Profile = {
 const changed = vi.fn();
 let query: (init: RequestInit) => Promise<Response>,
   page: (url: string) => Promise<Response>,
-  locate: () => Promise<Response>;
+  locate: () => Promise<Response>,
+  markRead: () => Promise<Response>;
 const json = (data: unknown, status = 200) =>
   Promise.resolve(new Response(JSON.stringify(data), { status }));
 const postCount = () =>
@@ -52,6 +53,7 @@ beforeEach(() => {
   query = () => json(sampleSnapshot());
   page = () => json(sampleSnapshot());
   locate = () => json({ resultId: "result-1", found: true, index: 0, page: 1 });
+  markRead = () => { throw new Error("unexpected message write"); };
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string, init: RequestInit) => {
@@ -64,6 +66,7 @@ beforeEach(() => {
           results: [true, true, true, true, true, true, true, true],
         });
       if (url === "/api/messages/query") return query(init);
+      if (url === "/api/messages/read" && init.method === "POST") return markRead();
       if (url.startsWith("/api/messages/page?")) return page(url);
       if (url.startsWith("/api/messages/locate?")) return locate();
       throw new Error(url);
@@ -215,6 +218,18 @@ it.each([
   fireEvent.click(screen.getByRole("button", { name: "确认查询" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(String(text));
   expect(postCount()).toBe(1);
+});
+it("withdraws the query-confirmed notice when mark-read loses permission", async () => {
+  markRead = () => json({ error: "forbidden" }, 403);
+  await mount();
+  await confirm();
+  expect(screen.getByText(/查询已确认，分页和定位/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "标记为已读" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("权限");
+  expect(screen.queryByText(/查询已确认，分页和定位/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("list", { name: "站内消息列表" })).not.toBeInTheDocument();
+  expect(postCount()).toBe(1);
+  expect(vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/messages/read")).toHaveLength(1);
 });
 it("retries original GET after draft changes without new POST", async () => {
   query = () => json(full());
