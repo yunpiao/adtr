@@ -2101,6 +2101,31 @@ describe("audit page ordinals and keyword draft controls", () => {
     );
   });
 
+  it.each(["10", "-1"])(
+    "submits 20 after resetting an empty applied filter from page size %s",
+    async (appliedSize) => {
+      await start();
+      fill("每页审计数", appliedSize);
+      click("筛选审计");
+      await waitFor(() =>
+        expect(calls("").at(-1)![0]).toContain(`pageIdx=1&pageSize=${appliedSize}`),
+      );
+      fill("每页审计数", "50");
+      click("清除审计筛选");
+      await waitFor(() =>
+        expect(calls("").at(-1)![0]).toContain("pageIdx=1&pageSize=20"),
+      );
+      expect(screen.getByLabelText("每页审计数")).toHaveValue("20");
+      fill("审计关键词", "after reset");
+      click("筛选审计");
+      await waitFor(() =>
+        expect(calls("").at(-1)![0]).toContain("keyword=after+reset"),
+      );
+      const query = new URL(calls("").at(-1)![0], "https://example.invalid");
+      expect(query.searchParams.get("pageSize")).toBe("20");
+    },
+  );
+
   it("returns from a later audit page when all matches disappear", async () => {
     let total = 11;
     override = (url) => {

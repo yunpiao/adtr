@@ -265,7 +265,6 @@ function AuditList({
     [expanded, setExpanded] = useState<string[]>([]),
     [formError, setError] = useState("");
   const keywordInput = useRef<HTMLInputElement>(null);
-  const pageSizeInput = useRef<HTMLSelectElement>(null);
   const query = auditQuery(filter, pageIdx, pageSize);
   const read = useAuditRead(
     query,
@@ -463,7 +462,9 @@ function AuditList({
               </select>
             </Field>
             <Field label="每页审计数">
-              <select ref={pageSizeInput} name="pageSize" defaultValue={pageSize}>
+              {/* Reset the uncontrolled select when the applied size changes,
+                  even if clearing filters keeps the same form key. */}
+              <select key={pageSize} name="pageSize" defaultValue={pageSize}>
                 {[10, 20, 30, 40, 50, 100].map((n) => (
                   <option key={n}>{n}</option>
                 ))}
@@ -542,7 +543,6 @@ function AuditList({
             clearSelection();
             setPage(1);
             setSize(20);
-            if (pageSizeInput.current) pageSizeInput.current.value = "20";
           }}
         >
           改用每页 20 条
