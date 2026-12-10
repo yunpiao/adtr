@@ -521,6 +521,8 @@ function TasksList({
   const heading = useRef<HTMLHeadingElement>(null);
   const restored = useRef(false);
   const text = queryString({ ...query });
+  // Paging changes the read request, not the filter draft.
+  const filterKey = queryString({ ...query, pageIdx: 1 });
   const read = useTaskRead(
     text,
     (signal) => taskAPI.list(text, signal),
@@ -586,7 +588,7 @@ function TasksList({
           </span>
         </summary>
         <form
-          key={text}
+          key={filterKey}
           className="filters"
           aria-label="任务筛选条件"
           onSubmit={(event) => {

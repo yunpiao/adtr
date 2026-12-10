@@ -389,8 +389,15 @@ describe("task workspace", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "下一页" })).toBeEnabled(),
     );
+    fill("任务种类筛选", "audit.export");
+    fill("域 ID 筛选", "draft.example");
     click("下一页");
     await waitFor(() => expect(calls("").at(-1)![0]).toContain("pageIdx=2"));
+    const paged = new URL(calls("").at(-1)![0], "https://example.invalid");
+    expect(paged.searchParams.get("taskName")).toBe("infrastructure.health");
+    expect(paged.searchParams.get("domainId")).toBe("platform");
+    expect(screen.getByLabelText("任务种类筛选")).toHaveValue("audit.export");
+    expect(screen.getByLabelText("域 ID 筛选")).toHaveValue("draft.example");
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "下一页" })).toBeDisabled(),
     );
@@ -398,6 +405,8 @@ describe("task workspace", () => {
     await waitFor(() =>
       expect(calls("").at(-1)![0]).toBe("/api/tasks?pageIdx=1&pageSize=20"),
     );
+    expect(screen.getByLabelText("任务种类筛选")).toHaveValue("");
+    expect(screen.getByLabelText("域 ID 筛选")).toHaveValue("");
     expect(
       screen.queryByRole("option", { name: /全部/ }),
     ).not.toBeInTheDocument();
