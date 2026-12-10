@@ -1426,6 +1426,42 @@ describe("audit stale-data and pagination regressions", () => {
       expect(query.getAll("filterEvent")).toEqual(allowed);
     });
   });
+  it("keeps applied types and events when metadata exceeds its budget", async () => {
+    let overBudget = false;
+    override = (url) =>
+      url === "/api/audit/types" && overBudget
+        ? response({ error: "metadata_too_large" }, 422)
+        : undefined;
+    await start();
+    choose("审计事件筛选", ["login"]);
+    choose("审计类型筛选", ["9"]);
+    click("筛选审计");
+    await waitFor(() =>
+      expect(calls("").at(-1)![0]).toContain("filterEvent=login&logTypeList=9"),
+    );
+
+    overBudget = true;
+    click("刷新审计列表");
+    expect(await screen.findByRole("alert")).toHaveTextContent("超过 1,000 对");
+    expect(screen.getByLabelText("审计事件筛选", { exact: true })).toBeDisabled();
+    expect(screen.getByLabelText("审计类型筛选", { exact: true })).toBeDisabled();
+    expect(screen.getByText(/暂时无法更改已应用的审计类型和事件/)).toBeVisible();
+
+    fill("审计关键词", "synthetic");
+    click("筛选审计");
+    await waitFor(() => {
+      const query = new URLSearchParams(calls("").at(-1)![0].split("?")[1]);
+      expect(query.get("keyword")).toBe("synthetic");
+      expect(query.getAll("filterEvent")).toEqual(["login"]);
+      expect(query.getAll("logTypeList")).toEqual(["9"]);
+    });
+    click("清除审计筛选");
+    await waitFor(() =>
+      expect(calls("").at(-1)![0]).toBe(
+        "/api/audit?pageIdx=1&pageSize=20&createSort=-1&visibility=visible",
+      ),
+    );
+  });
   it("preserves an active event when refreshed visible-only event metadata no longer includes it", async () => {
     let eventAbsent = false;
     override = (url) =>

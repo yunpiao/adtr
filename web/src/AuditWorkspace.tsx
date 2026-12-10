@@ -364,7 +364,14 @@ function AuditList({
             );
             return;
           }
-          const filterEvent = values.getAll("filterEvent").map(String);
+          // Disabled selects are absent from FormData. Keep the last applied
+          // type and event filters until the user can edit them or clears all.
+          const filterEvent = types.data
+            ? values.getAll("filterEvent").map(String)
+            : [...filter.filterEvent];
+          const logTypeList = types.data
+            ? values.getAll("logTypeList").map(Number)
+            : [...filter.logTypeList];
           // The metadata endpoint can list more than NormalizeFilter accepts.
           if (filterEvent.length > 100) {
             setError("最多选择 100 个审计事件，请减少选中项后重试。");
@@ -379,7 +386,7 @@ function AuditList({
             endTm,
             keyword: text("keyword"),
             filterEvent,
-            logTypeList: values.getAll("logTypeList").map(Number),
+            logTypeList,
             createSort: Number(text("createSort")),
             visibility: text("visibility") as AuditFilter["visibility"],
           });
@@ -491,7 +498,7 @@ function AuditList({
           </div>
         </details>
         <div className="actions compact">
-          <button disabled={!types.data}>筛选审计</button>
+          <button type="submit">筛选审计</button>
           <button
             className="secondary"
             type="reset"
@@ -507,6 +514,11 @@ function AuditList({
           </button>
         </div>
       </form>
+      {!types.data && (filter.logTypeList.length > 0 || filter.filterEvent.length > 0) && (
+        <p role="status">
+          暂时无法更改已应用的审计类型和事件；其他筛选仍可修改。可用「清除审计筛选」重置全部条件。
+        </p>
+      )}
       <ErrorNotice error={formError || read.error || types.error} />
       {read.busy && <p role="status">正在读取审计记录…</p>}
       {read.data && !read.busy && (
