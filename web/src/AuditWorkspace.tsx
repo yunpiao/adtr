@@ -364,6 +364,12 @@ function AuditList({
             );
             return;
           }
+          const filterEvent = values.getAll("filterEvent").map(String);
+          // The metadata endpoint can list more than NormalizeFilter accepts.
+          if (filterEvent.length > 100) {
+            setError("最多选择 100 个审计事件，请减少选中项后重试。");
+            return;
+          }
           setError("");
           clearSelection();
           setPage(1);
@@ -372,7 +378,7 @@ function AuditList({
             startTm,
             endTm,
             keyword: text("keyword"),
-            filterEvent: values.getAll("filterEvent").map(String),
+            filterEvent,
             logTypeList: values.getAll("logTypeList").map(Number),
             createSort: Number(text("createSort")),
             visibility: text("visibility") as AuditFilter["visibility"],
@@ -463,7 +469,7 @@ function AuditList({
             </Field>
             <Field
               label="审计事件筛选"
-              help="可多选；候选值来自当前授权范围内的事件"
+              help="可多选，最多 100 个；候选值来自当前授权范围内的事件"
             >
               <select
                 key={types.data ? "ready" : "loading"}

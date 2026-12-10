@@ -1400,6 +1400,32 @@ describe("audit stale-data and pagination regressions", () => {
     );
     expect(calls("").at(-1)![0]).toContain("keyword=narrowed");
   });
+  it("keeps the current result when more than 100 audit events are selected", async () => {
+    const events = Array.from({ length: 101 }, (_, i) => `event.${i}`);
+    override = (url) => {
+      if (url === "/api/audit/types")
+        return response({ events, List: auditTypeChoices({ 9: events }) });
+      if (url.startsWith("/api/audit?") && url.includes("&filterEvent="))
+        return response(listFor(url, []));
+      return undefined;
+    };
+    await start();
+    const before = calls("").length;
+    choose("审计事件筛选", events);
+    click("筛选审计");
+    expect(screen.getByRole("alert")).toHaveTextContent("最多选择 100 个审计事件");
+    expect(calls("")).toHaveLength(before);
+    expectPageOrdinals(["auth.1"]);
+
+    const allowed = events.slice(0, 100);
+    choose("审计事件筛选", allowed);
+    click("筛选审计");
+    await waitFor(() => {
+      expect(calls("")).toHaveLength(before + 1);
+      const query = new URLSearchParams(calls("").at(-1)![0].split("?")[1]);
+      expect(query.getAll("filterEvent")).toEqual(allowed);
+    });
+  });
   it("preserves an active event when refreshed visible-only event metadata no longer includes it", async () => {
     let eventAbsent = false;
     override = (url) =>
