@@ -110,11 +110,14 @@ async function settle() {
     for (let i = 0; i < 20; i++) await Promise.resolve();
   });
 }
+let locateReply: () => Promise<Response>;
 let reply: (body: RequestInit) => Promise<Response>;
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   reply = async () => json(empty());
+  locateReply = async () =>
+    json({ resultId: "synthetic-result", found: false, index: -1, page: 0 });
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit) => {
@@ -127,6 +130,7 @@ beforeEach(() => {
           results: [true, true, true, true, true, true, true, true],
         });
       if (url === "/api/messages/query") return reply(init);
+      if (url.startsWith("/api/messages/locate?")) return locateReply();
       throw Error(`Unexpected synthetic request ${url}`);
     }),
   );
@@ -314,6 +318,42 @@ describe("actual keyword input does not silently change confirmed queries", () =
     expect(screen.getByText("new-result")).toBeInTheDocument();
     expect(screen.queryByText("synthetic-result")).not.toBeInTheDocument();
   });
+  it.each([false, true])(
+    "invalid draft replaces old locate feedback without losing the snapshot (old read failed=%s)",
+    async (failed) => {
+      await mount();
+      fireEvent.click(screen.getByRole("button", { name: "确认查询" }));
+      await screen.findByText("synthetic-result");
+      if (failed) {
+        locateReply = async () => {
+          throw new TypeError("synthetic network failure");
+        };
+      }
+      fireEvent.change(screen.getByLabelText("消息 ID 定位"), {
+        target: { value: "health-1" },
+      });
+      const locate = screen.getByRole("button", { name: "定位", exact: true });
+      fireEvent.click(locate);
+      const retryButton = { name: "重试原结果读取" };
+      if (failed) {
+        await screen.findByRole("button", retryButton);
+      } else {
+        await screen.findByText(/该消息不在当前固定结果中/);
+      }
+      fireEvent.change(field(), { target: { value: "A".repeat(16001) } });
+      fireEvent.click(screen.getByRole("button", { name: "确认查询" }));
+      expect(screen.getByRole("alert")).toHaveTextContent("16,000 字节");
+      expect(screen.queryByRole("button", retryButton)).not.toBeInTheDocument();
+      expect(screen.queryByText(/该消息不在当前固定结果中/)).not.toBeInTheDocument();
+      expect(screen.getByText("synthetic-result")).toBeInTheDocument();
+      expect(posts()).toHaveLength(1);
+      if (failed) {
+        fireEvent.click(locate);
+        await screen.findByRole("button", retryButton);
+        expect(posts()).toHaveLength(1);
+      }
+    },
+  );
   it("long keyword does not bypass duplicate-confirm lock or cancellation generation", async () => {
     let finish!: (r: Response) => void;
     reply = () =>

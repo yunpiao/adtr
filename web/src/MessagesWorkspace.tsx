@@ -196,7 +196,10 @@ function MessageSession({ profile, sessionChanged }: Props) {
     try {
       messageQueryBody(draft);
     } catch (e) {
+      // This alert belongs to the draft, not the previous fixed-result read.
       setError(messageError(e));
+      setNotice("");
+      setRetry(undefined);
       return;
     }
     invalidate();
