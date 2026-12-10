@@ -1400,6 +1400,27 @@ describe("audit stale-data and pagination regressions", () => {
     );
     expect(calls("").at(-1)![0]).toContain("keyword=narrowed");
   });
+  it("submits the exact event value even when option labels collapse spaces", async () => {
+    const exact = "login  audit";
+    const events = ["login audit", exact];
+    override = (url) => {
+      if (url === "/api/audit/types")
+        return response({ events, List: auditTypeChoices({ 9: events }) });
+      if (url.startsWith("/api/audit?") && url.includes("&filterEvent="))
+        return response(listFor(url, [row({ event: exact })]));
+      return undefined;
+    };
+    await start();
+    choose("审计事件筛选", [exact]);
+    click("筛选审计");
+    await waitFor(() => {
+      const query = new URLSearchParams(calls("").at(-1)![0].split("?")[1]);
+      expect(query.getAll("filterEvent")).toEqual([exact]);
+      expect(screen.getByLabelText("审计事件筛选", { exact: true })).toHaveValue([exact]);
+    });
+    await screen.findByRole("table", { name: "操作审计记录" });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
   it("keeps the current result when more than 100 audit events are selected", async () => {
     const events = Array.from({ length: 101 }, (_, i) => `event.${i}`);
     override = (url) => {

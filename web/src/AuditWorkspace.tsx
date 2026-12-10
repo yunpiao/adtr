@@ -491,7 +491,9 @@ function AuditList({
                     ...filter.filterEvent,
                   ]),
                 ].map((event) => (
-                  <option key={event}>{event}</option>
+                  <option key={event} value={event}>
+                    {event}
+                  </option>
                 ))}
               </select>
             </Field>
