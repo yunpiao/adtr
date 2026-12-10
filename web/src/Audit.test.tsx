@@ -730,6 +730,25 @@ describe("audit workspace DOM unit behavior", () => {
     expect(screen.getByLabelText("审计排序")).toHaveValue("-1");
     expect(screen.getByLabelText("每页审计数")).toHaveValue("20");
   });
+  it("keeps millisecond UTC boundaries when a second filter is applied", async () => {
+    await start();
+    fill("开始时间（UTC）", "2026-10-07T00:00:00.100");
+    fill("结束时间（UTC）", "2026-10-07T00:00:00.101");
+    click("筛选审计");
+    const latestQuery = () =>
+      new URLSearchParams(calls("").at(-1)![0].split("?")[1]);
+    await waitFor(() => {
+      expect(latestQuery().get("startTm")).toBe("2026-10-07T00:00:00.100Z");
+      expect(latestQuery().get("endTm")).toBe("2026-10-07T00:00:00.101Z");
+    });
+    fill("审计关键词", "synthetic");
+    click("筛选审计");
+    await waitFor(() => {
+      expect(latestQuery().get("keyword")).toBe("synthetic");
+      expect(latestQuery().get("startTm")).toBe("2026-10-07T00:00:00.100Z");
+      expect(latestQuery().get("endTm")).toBe("2026-10-07T00:00:00.101Z");
+    });
+  });
   it.each(["2026-10-07T01:00", "2026-10-06T01:00"])(
     "rejects equal or inverted UTC end %s before requesting",
     async (end) => {

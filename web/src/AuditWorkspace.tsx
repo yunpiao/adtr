@@ -29,7 +29,7 @@ import {
 import { auditIntent } from "./audit-intent";
 import { AuditExportForm, AuditExportDetail } from "./AuditExports";
 import AuditHistory, { AuditHistorySummary } from "./AuditHistory";
-import { emptyHistoryQuery, validExportID } from "./audit-history";
+import { emptyHistoryQuery, validExportID, validUTC } from "./audit-history";
 export { discardAuditIntent } from "./audit-intent";
 
 type View =
@@ -346,7 +346,17 @@ function AuditList({
           const text = (key: string) => String(values.get(key) ?? "");
           const utc = (key: string) => {
             const value = text(key);
-            return value ? new Date(`${value}Z`).toISOString() : "";
+            if (!value) return "";
+            // Match the UTC datetime-local control, not Date.parse's rollover
+            // rules (which can turn an invalid boundary into a different day).
+            const match =
+              /^(\d{4}-\d\d-\d\dT\d\d:\d\d)(?::(\d\d(?:\.\d{1,3})?))?$/.exec(
+                value,
+              );
+            if (!match || match[0] !== value) throw new ApiError("invalid_input");
+            const boundary = `${match[1]}:${match[2] ?? "00"}Z`;
+            if (!validUTC(boundary)) throw new ApiError("invalid_input");
+            return new Date(boundary).toISOString();
           };
           let startTm: string, endTm: string;
           try {
@@ -398,16 +408,16 @@ function AuditList({
             <input
               type="datetime-local"
               name="startTm"
-              step="1"
-              defaultValue={filter.startTm.slice(0, 19)}
+              step="0.001"
+              defaultValue={filter.startTm.replace(/(?:\.000)?Z$/, "")}
             />
           </Field>
           <Field label="结束时间（UTC）" help="不包含此时刻；留空表示不限终点">
             <input
               type="datetime-local"
               name="endTm"
-              step="1"
-              defaultValue={filter.endTm.slice(0, 19)}
+              step="0.001"
+              defaultValue={filter.endTm.replace(/(?:\.000)?Z$/, "")}
             />
           </Field>
           <div className="audit-keyword-field">
