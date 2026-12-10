@@ -42,7 +42,10 @@ export function messageInputUTC(value: string): string {
   const utc = value.endsWith("Z")
     ? value
     : `${value.length === 16 ? `${value}:00` : value}Z`;
-  if (!validUTC(utc)) throw new ApiError("invalid_message_time");
+  // Go treats this exact instant as a missing boundary (Time.IsZero).
+  // Do not send it as an explicit cutoff or round nonzero nanoseconds away.
+  if (!validUTC(utc) || messageTimeKey(utc) === messageTimeKey("0001-01-01T00:00:00Z"))
+    throw new ApiError("invalid_message_time");
   return utc;
 }
 export function messageQueryBody(query: MessageQuery) {
